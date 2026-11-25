@@ -42,6 +42,8 @@ class WindowSwitcher:
                 return "wmctrl is not installed (sudo apt-get install wmctrl)"
             return None
         if gw is None:
+            if sys.platform == "darwin":
+                return "window switching is not supported on macOS yet"
             return "pygetwindow is not installed (pip install pygetwindow)"
         return None
 

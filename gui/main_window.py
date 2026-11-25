@@ -84,8 +84,8 @@ class MainWindow(QMainWindow):
             self._enable_fallback_shortcuts()
         QTimer.singleShot(1500, self._check_hotkey_listener)
 
-        self.scheduler.start()
         self.on_engine_state(STOPPED)
+        self.scheduler.start()   # may start the engine right away
 
         # One-second UI tick (runtime counter)
         self.tick_timer = QTimer(self)
@@ -504,15 +504,13 @@ class MainWindow(QMainWindow):
     def apply_hotkeys(self):
         s = self.settings
         self.hotkeys.set_hotkeys({k: s[k] for k in HOTKEY_KEYS})
-        parts = [
-            f"{native_hotkey_text(s['hotkey_toggle'])}: Start/Stop",
-            f"{native_hotkey_text(s['hotkey_panic'])}: Panic stop",
-            f"{native_hotkey_text(s['hotkey_window'])}: Show/Hide",
-        ]
+        parts = [f"{native_hotkey_text(s[key])}: {label}" for key, label in (
+            ("hotkey_toggle", "Start/Stop"), ("hotkey_panic", "Panic stop"),
+            ("hotkey_window", "Show/Hide")) if s[key]]
         if s["esc_hides"]:
             parts.append("Esc: Hide")
         self.hotkey_hint.setText("  |  ".join(parts))
-        self.toggle_button.setToolTip(f"Start/Stop ({native_hotkey_text(s['hotkey_toggle'])})")
+        self.toggle_button.setToolTip("Start / Stop")
         self._refresh_toggle_button()
         for shortcut, key in self._fallback_shortcuts:
             shortcut.setKey(QKeySequence.fromString(s[key], QKeySequence.SequenceFormat.PortableText))
@@ -631,8 +629,9 @@ class MainWindow(QMainWindow):
 
     def _refresh_toggle_button(self):
         running = self.engine.isRunning() and self.engine.state != STOPPED
-        hint = native_hotkey_text(self.settings["hotkey_toggle"])
-        self.toggle_button.setText(f"⏹ Stop   ({hint})" if running else f"▶ Start   ({hint})")
+        hint = native_hotkey_text(self.settings["hotkey_toggle"]) if self.settings["hotkey_toggle"] else ""
+        suffix = f"   ({hint})" if hint else ""
+        self.toggle_button.setText(("⏹ Stop" if running else "▶ Start") + suffix)
         name = "stopButton" if running else "startButton"
         if self.toggle_button.objectName() != name:
             self.toggle_button.setObjectName(name)

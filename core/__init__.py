@@ -11,3 +11,6 @@ try:
         VERSION = "1.0.0"
 except Exception:
     VERSION = "1.0.0"
+
+# GitHub repository used by the About tab and the update checker.
+REPO = "huss2342/WASP-huss"

@@ -98,7 +98,12 @@ class ActivityEngine(QThread):
             return False
         self._stop_evt.clear()
         self._seen_version = -1
+        # Report "starting" right away: the worker may need a moment (e.g. to
+        # import pyautogui), and until then the UI would still offer "Start",
+        # so a second press would stop the engine again.
+        self._state = STARTING
         self.start()
+        self.state_changed.emit(STARTING)
         return True
 
     def stop_engine(self, timeout_ms=3000):

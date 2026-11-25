@@ -1,15 +1,15 @@
 import os
 
 import pytest
-from PyQt6.QtCore import QCoreApplication, QSettings
+from PyQt6.QtCore import QSettings
 
 from core.settings import DEFAULTS, Settings
 from gui.about_tab import version_tuple
 
 
 @pytest.fixture(scope="module")
-def app():
-    return QCoreApplication.instance() or QCoreApplication([])
+def app(qapp):
+    return qapp
 
 
 def test_version_compare():

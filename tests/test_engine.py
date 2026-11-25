@@ -3,7 +3,6 @@ import time
 from collections import namedtuple
 
 import pytest
-from PyQt6.QtCore import QCoreApplication
 
 import core.engine as engine_mod
 from core.engine import PAUSED, RUNNING, STOPPED, ActivityEngine
@@ -42,8 +41,8 @@ class FakePyAutoGUI:
 
 
 @pytest.fixture(scope="module")
-def app():
-    return QCoreApplication.instance() or QCoreApplication([])
+def app(qapp):
+    return qapp
 
 
 @pytest.fixture
@@ -154,3 +153,23 @@ def test_own_keypress_does_not_count_as_user_input(app, fake):
     time.sleep(1.6)
     assert eng.state == RUNNING
     eng.stop_engine()
+
+
+def test_start_reports_starting_immediately(app, fake):
+    """The UI must not keep offering "Start" while the worker is booting."""
+    eng = make_engine(start_delay=2)
+    states = []
+    eng.state_changed.connect(states.append)
+    assert eng.start_engine()
+    assert states == ["starting"]          # emitted synchronously, before the thread ran
+    assert eng.isRunning()
+    assert eng.stop_engine(2000)
+    assert eng.state == STOPPED
+
+
+def test_stop_during_start_delay_never_runs_activity(app, fake):
+    eng = make_engine(start_delay=2, click_fixed=1)
+    eng.start_engine()
+    time.sleep(0.4)
+    assert eng.stop_engine(2000)
+    assert fake.downs == [] and fake.keys == []

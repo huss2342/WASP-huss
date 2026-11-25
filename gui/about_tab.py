@@ -7,7 +7,7 @@ import json
 import urllib.request
 import os
 import sys
-from core import VERSION
+from core import REPO, VERSION
 
 def version_tuple(text):
     """'v1.2.10' -> (1, 2, 10). Non-numeric parts are ignored."""
@@ -24,7 +24,7 @@ class UpdateChecker(QThread):
     finished = pyqtSignal(dict)
     def run(self):
         try:
-            url = "https://api.github.com/repos/Deadpool2000/WASP/releases/latest"
+            url = f"https://api.github.com/repos/{REPO}/releases/latest"
             with urllib.request.urlopen(url, timeout=5) as response:
                 if response.status == 200:
                     data = json.loads(response.read().decode())
@@ -87,9 +87,9 @@ class AboutTab(QWidget):
             row.addWidget(value)
             info_layout.addLayout(row)
         add_info_row("Version:", f"v{VERSION}")
-        add_info_row("Author:", "Deadpool2000")
+        add_info_row("Author:", "Deadpool2000 (original project)")
         add_info_row("OS:", f"{platform.system()} {platform.release()}")
-        add_info_row("GitHub:", "https://github.com/Deadpool2000/WASP", is_link=True)
+        add_info_row("GitHub:", f"https://github.com/{REPO}", is_link=True)
         layout.addWidget(info_frame)
 
         self.check_btn = QPushButton("Check for Updates")
