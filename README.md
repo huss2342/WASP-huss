@@ -23,6 +23,20 @@ An intelligent, multi-modal activity simulator with natural acceleration curves,
 
 ---
 
+## 🆕 What's New in This Fork
+
+This fork focuses on **timing accuracy, control and quality of life**:
+
+- ⏱️ **Accurate timing** - clicks, key presses and window switches now happen exactly on the interval you set (previously clicks waited for slow mouse movements, random window-switch intervals were re-rolled every second so switching happened far too often, and changed settings only applied after the old interval ran out).
+- 🖱️ **Turn any activity on/off** - mouse movement, clicking, scrolling, key presses and window switching each have their own switch (in the window *and* the tray menu). Don't want clicks? Untick **Click**.
+- ⌨️ **Global shortcuts you can change** - Start/Stop, Panic stop, Show/Hide window, Quit. They work while the window is hidden.
+- 🟢 **A visible tray icon** that shows the state (green = running, amber = paused, grey = stopped). Click it to show/hide the window, middle-click to start/stop.
+- 🚪 **Quitting really quits** - the X button stops everything and exits (or hides to the tray if you prefer). No more WASP secretly running in the background, no more two copies fighting over the mouse.
+- ✋ **Auto-pause** - grab the mouse or start typing and WASP gets out of your way, then resumes after you've been idle for a while.
+- 💾 **Settings are remembered** between launches.
+
+---
+
 ## 🎭 What is WASP?
 
 WASP (Workplace Activity Simulation Program) is your secret weapon against invasive employee monitoring software. Born from the frustration of being micromanaged by tracking tools and similar corporate spyware, WASP keeps your system looking busy while you take that well-deserved break.
@@ -53,21 +67,27 @@ WASP simulates natural mouse activity and clicks to keep those tracking demons t
 
 ## ✨ Features That Keep HR Off Your Back
 
-🎮 **One-Click Activation** - Start looking busy instantly
+🎮 **One-Click (or One-Key) Activation** - Start/Stop with one button, a global shortcut (**Ctrl+Alt+S**) or the tray icon
 
-🆘 **Panic Button (F9)** - Emergency stop when the boss walks by
+🆘 **Panic Button (F9)** - Stops *everything* instantly (mouse, clicks, keys, window switching)
 
-🎯 **Smart Movement** - Random patterns that look natural
-🖱️ **Random Click Intervals** - Variable click timing for realism (NEW!)
-⌨️ **Keyboard Simulation** - Optional random keystrokes
+👻 **Hide & Reveal** - **Ctrl+Alt+H** (or Esc / the tray icon) hides the window; the same shortcut brings it back
 
-🪟 **Window Switcher** - Randomly switch between apps (NEW!)
+🎯 **Smart Movement** - Natural curved movements with human-like rests in between, across the whole screen or just near the cursor
 
-⏰ **Auto-Scheduler** - Set your "productive hours" automatically
+🖱️ **Optional Clicking** - Fixed or random click intervals, or switch clicking off entirely
 
-📊 **Activity Counter** - Track how many times you've "worked"
+⌨️ **Keyboard Simulation** - Optional harmless key presses (Shift, Ctrl or F15)
 
-🎨 **Stealth Mode UI** - Dark theme that doesn't attract attention
+🪟 **Window Switcher** - Randomly switch between apps
+
+✋ **Auto-Pause** - Pauses when you use the mouse/keyboard, resumes when you walk away
+
+⏰ **Auto-Scheduler** - Set your "productive hours" (overnight shifts and weekdays-only supported)
+
+📊 **Activity Counter** - Track clicks, key presses, switches and active time
+
+🎨 **Stealth Mode UI** - Dark theme, random window title, status-coloured tray icon
 
 🚀 **Adjustable Intensity** - From "barely there" to "caffeinated intern"
 
@@ -92,8 +112,8 @@ sudo apt-get install python3-tk python3-dev wmctrl
 
 1. **Clone Your Freedom**
    ```bash
-   git clone https://github.com/Deadpool2000/WASP.git
-   cd WASP
+   git clone https://github.com/huss2342/WASP-huss.git
+   cd WASP-huss
    ```
 
 2. **Install Dependencies**
@@ -121,60 +141,95 @@ Use the **pre-built executable** if you don't want to install Python or just wan
 
 ### Basic Operation
 
-1. **Start Being "Productive"**: Hit the Start button before your coffee break
-2. **Emergency Stop**: Press **F9** if someone walks by (or click Stop)
-3. **Fine-Tune Your "Work Ethic"**: Adjust speed and click intervals
-4. **Set Your Schedule**: Enable scheduler for automated "productivity"
-5. **Take Your Break**: You've earned it!
+1. **Pick what to simulate** on the *Control* tab: move mouse, click, scroll, press a key, switch windows. Untick anything you don't want (e.g. untick **Click** for a click-free jiggle).
+2. **Start**: press the big Start button, **Ctrl+Alt+S**, or middle-click the tray icon. You get a 3-second countdown to let go of the mouse.
+3. **Hide it**: press **Ctrl+Alt+H**, **Esc**, the *Hide* button, or click the tray icon. WASP keeps running in the tray.
+4. **Come back**: just grab the mouse. WASP pauses automatically and resumes once you've been idle for 30 seconds (configurable).
+5. **Stop**: **Ctrl+Alt+S** again, or **F9** to panic-stop everything.
+6. **Quit**: close the window (X), **Ctrl+Alt+Q**, or *Quit WASP* in the tray menu. Everything stops and the process exits.
 
-### The F9 Panic Button 🚨
+Changes to any setting apply immediately, even while running, and are saved for next time.
 
-Can't reach the mouse because WASP is doing its job? **PRESS F9!**
+### Keyboard Shortcuts
 
-Works even when:
-- The window is minimized
-- You're on another monitor
-- The boss is approaching rapidly
-- You're in full panic mode
+These work system-wide, even when the window is hidden. Change them on the **⚙️ Settings** tab (click a box and press the new combination; the ✕ disables a shortcut).
 
-### The ESC Stealth Button 👻
+| Shortcut | Action |
+|---|---|
+| **Ctrl+Alt+S** | Start / Stop |
+| **F9** | Panic stop - stops *everything* immediately |
+| **Ctrl+Alt+H** | Show / Hide the window |
+| **Ctrl+Alt+Q** | Quit WASP completely |
+| **Esc** | Hide the window (when it is focused) |
 
-Need the window to disappear instantly? **PRESS ESC!**
+### The Tray Icon
 
-Perfect for when:
-- You need to hide the evidence
-- Someone looks at your screen
-- You want to run in full stealth mode
-- You just like pressing Escape
+| Icon | Meaning |
+|---|---|
+| 🟢 ▶ | Running |
+| 🟠 ⏸ | Paused because you are using the computer |
+| ⚪ ■ | Stopped |
 
-**Note**: This hides the window to the tray but keeps WASP running! Use **F9** if you need to stop the movement violently.
+- **Click**: show / hide the window
+- **Middle-click**: start / stop
+- **Right-click**: menu with Start/Stop, quick on/off toggles for every activity, Show/Hide, Quit
+
+### Command Line Control
+
+If WASP is already running, launching it again does **not** start a second copy; it controls the running one instead:
+
+```bash
+python main.py            # show the running WASP (or launch it)
+python main.py --toggle   # start/stop activity
+python main.py --start    # start activity (launches WASP if needed)
+python main.py --stop     # stop activity
+python main.py --hide     # hide the window
+python main.py --quit     # quit a running WASP (great if you lost track of it)
+python main.py --hidden   # launch straight into the tray
+```
+
+**Tip:** if global shortcuts don't work on your system (e.g. Linux on Wayland), bind `python /path/to/main.py --toggle` to a keyboard shortcut in your desktop settings.
+
+### Auto-Pause: "Get Out of My Way"
+
+On the **⚙️ Settings** tab choose what happens when you touch the mouse or keyboard while WASP runs:
+
+- **Pause, and resume once I'm idle again** (default) - resume delay is configurable
+- **Stop completely**
+- **Keep going (ignore me)** - the old behaviour
+
+### Window & Startup Options
+
+- **Close button (X)**: *Quits WASP completely* (default) or *Hides WASP to the tray*
+- **Start hidden in the tray** and **Start activity automatically when WASP opens**
+- **Delay after pressing Start** (default 3 s)
 
 ### Scheduler: The "I Work Regular Hours" Feature
 
 1. Enable the scheduler
 2. Set start time: 9:00 AM (when you "arrive")
 3. Set end time: 5:00 PM (when you "leave")
-4. Take your breaks in between guilt-free!
+4. Optionally tick **Weekdays only**
+5. Take your breaks in between guilt-free!
 
-The software thinks you're at your desk. You're at the coffee machine. Everyone wins (except HR).
+Edits apply immediately and overnight windows (e.g. 22:00 - 06:00) work. If you stop WASP manually during the window it stays stopped until the next window.
 
-### Keyboard Simulation: The "I'm Typing" Feature 
+### Keyboard Simulation: The "I'm Typing" Feature
 
-1. Check "Enable Keyboard Simulation"
-2. Set keystroke interval (default: 30 seconds)
-3. Let WASP press safe modifier keys (Ctrl, Shift, Alt)
+1. Tick **Press a key** on the Control tab
+2. Pick the key: **Shift** (default), **Ctrl** or **F15** (an unused key on Windows/macOS)
+3. Set a fixed or random interval
 4. Your tracking software thinks you're actively typing!
 
-**Note**: Only safe modifier keys are used - won't mess up your work or type random text!
+**Note**: Only harmless keys are used - won't mess up your work or type random text, and WASP's own key presses never trigger auto-pause.
 
 ### Window Switcher: The "Multitasking Pro" Feature
 
-1. Check "Enable Window Switching"
-2. Choose timing mode:
-   - **Random**: Switch between apps at random intervals (e.g., 30-120 seconds)
-   - **Fixed**: Switch at a consistent interval (e.g., every 60 seconds)
-3. WASP will automatically detect and switch between your open applications
-4. Looks like you're actively working across multiple programs!
+1. Tick **Switch windows** (Control tab) or **Enable Window Switching** (Windows tab)
+2. Choose timing on the Windows tab:
+   - **Random**: a new random interval between min and max after every switch
+   - **Fixed**: switch at a consistent interval
+3. WASP switches between your open applications **while it is running** - Stop / F9 stops switching too
 
 **Pro Tip**: Have a few work-related apps open (browser, email, documents) for maximum believability!
 
@@ -188,8 +243,14 @@ The software thinks you're at your desk. You're at the coffee machine. Everyone 
 - **1.0x**: "Regular Employee" - Normal activity (Default)
 - **2.0x - 5.0x**: "New Intern" - Frantic clicking and movement
 
+### Movement
+
+- **Area**: *Whole screen* (big natural sweeps) or *Near the cursor* (subtle jiggle)
+- **Rest between moves**: idle time between movements, e.g. 0.5-2.5 s. Set both to 0 for constant motion
+
 ### Click Intervals
 
+- **Off**: untick **Click** - the mouse only moves
 - **Random Mode (Recommended)**:
   - **1-5 seconds**: High activity (clicking around frequently)
   - **10-60 seconds**: Standard variability (reading/thinking mix)
@@ -313,13 +374,28 @@ We believe in work-life balance and humane working conditions. If your company r
 - Increase the minimum interval in random mode
 - Use fixed timing mode with longer intervals
 - Temporarily disable window switching when doing focused work
-- Press F9 to stop everything instantly
+- Press F9 to stop everything instantly (window switching included)
 
-### "F9 isn't working!"
+### "F9 / the shortcuts aren't working!"
 
-- Check if another app is using F9
-- Run as administrator (Windows)
-- Try clicking Stop (if you can catch it!)
+- Look at **⚙️ Settings → Keyboard shortcuts**: it says whether global shortcuts are active
+- Check if another app is using the same shortcut, or pick a different one
+- **macOS**: allow WASP (or your terminal) under *System Settings → Privacy & Security → Accessibility / Input Monitoring*
+- **Linux Wayland**: global shortcuts only work in X11 apps - bind `python main.py --toggle` to a desktop shortcut instead
+- **Windows**: run as administrator if the focused app is elevated
+- You can always just move the mouse - auto-pause kicks in immediately
+
+### "WASP keeps running after I close it!"
+
+- In this version the X button quits completely unless you chose *Hides WASP to the tray* in Settings
+- Lost track of a hidden WASP? Run `python main.py --quit`, press **Ctrl+Alt+Q**, or use *Quit WASP* in the tray menu
+- Launching WASP again shows the running copy instead of starting a second one
+
+### "The mouse moves while I'm trying to work!"
+
+- Keep **Pause, and resume once I'm idle again** selected in Settings (default)
+- Increase *Resume after being idle for*
+- Or press **Ctrl+Alt+S** / **F9** to stop it
 
 ### "I got called to HR anyway!"
 

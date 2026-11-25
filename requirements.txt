@@ -1,5 +1,4 @@
 PyQt6
 pyautogui
 pynput
-pystray
-pillow
+pygetwindow; sys_platform != "linux"

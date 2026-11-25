@@ -1,0 +1,123 @@
+"""Persistent application settings.
+
+All options live in one place so the window, the tray menu, the hotkeys and
+the activity engine always agree with each other. Values are saved to disk
+(QSettings) so your choices survive a restart.
+"""
+
+from PyQt6.QtCore import QObject, QSettings, QTimer, pyqtSignal
+
+DEFAULTS = {
+    # --- Mouse movement -------------------------------------------------
+    "move_enabled": True,
+    "move_speed": 1.0,               # 0.1x - 5.0x
+    "move_area": "screen",           # "screen" | "nearby"
+    "move_pause_min": 0.5,           # idle time between two movements
+    "move_pause_max": 2.5,
+    # --- Clicking -----------------------------------------------------
+    "click_enabled": True,
+    "click_random": False,
+    "click_fixed": 5,
+    "click_min": 1,
+    "click_max": 10,
+    # --- Scrolling ----------------------------------------------------
+    "scroll_enabled": True,
+    # --- Keyboard -----------------------------------------------------
+    "keyboard_enabled": False,
+    "keyboard_key": "shift",
+    "keyboard_random": True,
+    "keyboard_fixed": 30,
+    "keyboard_min": 20,
+    "keyboard_max": 60,
+    # --- Window switching ----------------------------------------------
+    "switch_enabled": False,
+    "switch_random": True,
+    "switch_fixed": 60,
+    "switch_min": 30,
+    "switch_max": 120,
+    "switch_ignore_system": True,
+    # --- Scheduler ----------------------------------------------------
+    "schedule_enabled": False,
+    "schedule_start": "09:00",
+    "schedule_end": "17:00",
+    "schedule_weekdays_only": False,
+    # --- Behaviour ------------------------------------------------------
+    "on_user_input": "pause",        # "pause" | "stop" | "ignore"
+    "resume_after": 30,              # seconds of inactivity before resuming
+    "start_delay": 3,                # seconds before activity begins
+    "close_action": "quit",          # "quit" | "tray"
+    "esc_hides": True,
+    "start_hidden": False,
+    "start_active": False,
+    "notifications": True,
+    # --- Global hotkeys (Qt portable text, "" = disabled) ----------------
+    "hotkey_toggle": "Ctrl+Alt+S",
+    "hotkey_panic": "F9",
+    "hotkey_window": "Ctrl+Alt+H",
+    "hotkey_quit": "Ctrl+Alt+Q",
+}
+
+HOTKEY_ACTIONS = {
+    "hotkey_toggle": "Start / Stop",
+    "hotkey_panic": "Panic stop (stop everything)",
+    "hotkey_window": "Show / Hide window",
+    "hotkey_quit": "Quit WASP completely",
+}
+
+
+class Settings(QObject):
+    """Typed key/value store with change notifications and auto-save."""
+
+    changed = pyqtSignal(str, object)
+
+    def __init__(self, store=None, parent=None):
+        super().__init__(parent)
+        # A fixed name is used on purpose: main.py randomises the Qt
+        # application/organisation names for stealth, which would otherwise
+        # make QSettings write to a different place on every launch.
+        self._store = store if store is not None else QSettings("WASP", "WASP")
+        self._values = {}
+        for key, default in DEFAULTS.items():
+            self._values[key] = self._read(key, default)
+
+        self._save_timer = QTimer(self)
+        self._save_timer.setSingleShot(True)
+        self._save_timer.setInterval(500)
+        self._save_timer.timeout.connect(self.save)
+
+    def _read(self, key, default):
+        try:
+            value = self._store.value(key, default, type=type(default))
+        except (TypeError, ValueError):
+            value = default
+        return default if value is None else value
+
+    def get(self, key):
+        return self._values[key]
+
+    def __getitem__(self, key):
+        return self._values[key]
+
+    def snapshot(self):
+        """Return a copy of all values (safe to hand to another thread)."""
+        return dict(self._values)
+
+    def set(self, key, value):
+        if key not in DEFAULTS:
+            raise KeyError(key)
+        value = type(DEFAULTS[key])(value)
+        if self._values.get(key) == value:
+            return
+        self._values[key] = value
+        self.changed.emit(key, value)
+        self._save_timer.start()
+
+    def reset(self, keys=None):
+        for key in keys or DEFAULTS:
+            self.set(key, DEFAULTS[key])
+
+    def save(self):
+        self._save_timer.stop()
+        for key, value in self._values.items():
+            self._store.setValue(key, value)
+        self._store.sync()

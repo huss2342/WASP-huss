@@ -1,158 +1,115 @@
+"""Switch focus to a random open window.
+
+This is a plain helper; timing is handled by the ActivityEngine so that the
+switcher starts and stops together with everything else.
+"""
+
 import random
-import time
+import shutil
+import subprocess
+import sys
+
 try:
     import pygetwindow as gw
 except (ImportError, NotImplementedError):
     gw = None
-import sys
-import subprocess
-from PyQt6.QtCore import QThread, pyqtSignal
 
-class WindowSwitcher(QThread):
-    """Thread for switching between windows"""
-    
-    status_update = pyqtSignal(str)
-    window_switched = pyqtSignal(str)  
-    ignore_system_windows = True
-    
+SYSTEM_KEYWORDS = [
+    "ProSlacker", "System Configuration", "Display Settings", "Volume Control",
+    "Network Diagnostics", "Power Options", "Device Manager", "Windows Update",
+    "Security Center", "Performance Monitor", "Task Scheduler",
+]
+
+# OS shell windows that should never be "switched to" (matched exactly)
+SYSTEM_TITLES = {
+    "Program Manager", "Windows Input Experience", "Settings", "Desktop",
+    "Microsoft Text Input Application", "NVIDIA GeForce Overlay",
+}
+
+IS_LINUX = sys.platform.startswith("linux")
+
+
+class WindowSwitcher:
     def __init__(self):
-        super().__init__()
-        self.running = False
-        self.enabled = False
-        self.use_random_timing = True
-        self.fixed_interval = 60  # seconds between switches
-        self.min_interval = 30
-        self.max_interval = 120
-        self.switch_counter = 0
-        
-    def set_enabled(self, enabled):
-        """Enable or disable window switching"""
-        self.enabled = enabled
-        if enabled and not self.isRunning():
-            self.start()
-        
-    def set_random_interval(self, use_random):
-        """Set whether to use random or fixed timing"""
-        self.use_random_timing = use_random
-        
-    def set_interval(self, fixed_interval=None, min_interval=None, max_interval=None):
-        """Set the interval(s) between switches"""
-        if fixed_interval is not None:
-            self.fixed_interval = max(10, fixed_interval)
-        if min_interval is not None:
-            self.min_interval = max(5, min_interval)
-        if max_interval is not None:
-            self.max_interval = max(self.min_interval + 10, max_interval)
-        
-    def _get_windows_linux(self):
-        """Get list of windows on Linux using wmctrl"""
-        try:
-            # wmctrl -l lists windows: ID Desktop Host Title
-            output = subprocess.check_output(['wmctrl', '-l'], text=True)
-            windows = []
+        self.ignore_system_windows = True
+        self.exclude_titles = set()  # e.g. WASP's own window title
+        self._last_title = None
+
+    def availability_problem(self):
+        """Return a human readable reason why switching can't work, or None."""
+        if IS_LINUX:
+            if shutil.which("wmctrl") is None:
+                return "wmctrl is not installed (sudo apt-get install wmctrl)"
+            return None
+        if gw is None:
+            return "pygetwindow is not installed (pip install pygetwindow)"
+        return None
+
+    def _raw_titles(self):
+        if IS_LINUX:
+            try:
+                output = subprocess.check_output(
+                    ["wmctrl", "-l"], text=True, timeout=3,
+                    stderr=subprocess.DEVNULL)
+            except (subprocess.SubprocessError, OSError):
+                return []
+            titles = []
             for line in output.splitlines():
                 parts = line.split(maxsplit=3)
-                if len(parts) > 3:
-                    windows.append(parts[3])
-            return windows
-        except (subprocess.SubprocessError, FileNotFoundError):
+                # Desktop "-1" are sticky windows such as panels/docks
+                if len(parts) > 3 and parts[1] != "-1":
+                    titles.append(parts[3])
+            return titles
+        if gw is None:
+            return []
+        try:
+            return gw.getAllTitles()
+        except Exception:
             return []
 
     def get_all_windows(self):
-        """Get list of all available windows"""
-        if sys.platform.startswith('linux'):
-            all_windows = self._get_windows_linux()
-            if not all_windows and gw is None:
-                return []
-        elif gw is None:
-            return []
-        
-        try:
-            if not sys.platform.startswith('linux'):
-                all_windows = gw.getAllTitles()
-            # Filter out empty titles and system windows
-            valid_windows = [w for w in all_windows 
-                           if w and w.strip()]
-            if self.ignore_system_windows:
-                # Filter out common system window titles
-                system_keywords = ['ProSlacker', 'System Configuration', 'Display Settings', 
-                                 'Volume Control', 'Network Diagnostics', 'Power Options',
-                                 'Device Manager', 'Windows Update', 'Security Center',
-                                 'Performance Monitor', 'Task Scheduler']
-                valid_windows = [w for w in valid_windows 
-                               if not any(keyword in w for keyword in system_keywords)]
-            return valid_windows
-        except:
-            return []
-        
+        """Return the titles of windows we are allowed to switch to."""
+        titles = []
+        for title in self._raw_titles():
+            if not title or not title.strip():
+                continue
+            if title in self.exclude_titles:
+                continue
+            if self.ignore_system_windows and (
+                    title in SYSTEM_TITLES or any(k in title for k in SYSTEM_KEYWORDS)):
+                continue
+            if title not in titles:
+                titles.append(title)
+        return titles
+
     def switch_to_random_window(self):
-        """Switch to a random window"""
+        """Activate a random window. Returns ``(ok, title_or_error)``."""
+        problem = self.availability_problem()
+        if problem:
+            return False, problem
         windows = self.get_all_windows()
-        
-        if not windows:
-            self.status_update.emit("No windows available to switch")
-            return False
-            
+        # Prefer a different window than last time
+        choices = [w for w in windows if w != self._last_title] or windows
+        if not choices:
+            return False, "No windows available to switch to"
+        target = random.choice(choices)
         try:
-            # Select random window
-            target_window = random.choice(windows)
-            
-            if sys.platform.startswith('linux'):
-                # Activate window on Linux
-                subprocess.run(['wmctrl', '-a', target_window])
+            if IS_LINUX:
+                subprocess.run(["wmctrl", "-a", target], timeout=3,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             else:
-                window = gw.getWindowsWithTitle(target_window)[0]
-                
-                # Activate the window
-                window.activate()
-            
-            self.switch_counter += 1
-            self.window_switched.emit(target_window)  # Emit the window title
-            self.status_update.emit(f"Switched to: {target_window[:40]}...")
-            return True
-        except Exception as e:
-            self.status_update.emit(f"Switch failed: {str(e)}")
-            return False
-    
-    def stop(self):
-        """Stop the window switcher"""
-        self.running = False
-        
-    def run(self):
-        """Main execution loop"""
-        if gw is None and not sys.platform.startswith('linux'):
-            self.status_update.emit("Error: pygetwindow not installed")
-            return
-            
-        self.running = True
-        self.switch_counter = 0
-        last_switch_time = time.time()
-        
-        if self.enabled:
-            self.status_update.emit("Window switching enabled")
-        
-        while self.running:
-            try:
-                if self.enabled:
-                    current_time = time.time()
-                    
-                    # Determine interval
-                    if self.use_random_timing:
-                        interval = random.randint(self.min_interval, self.max_interval)
-                    else:
-                        interval = self.fixed_interval
-                    
-                    # Check if it's time to switch
-                    if current_time - last_switch_time >= interval:
-                        self.switch_to_random_window()
-                        last_switch_time = current_time
-                
-                # Small delay
-                time.sleep(1)
-                
-            except Exception as e:
-                self.status_update.emit(f"Window switcher error: {str(e)}")
-                break
-        
-        if self.enabled:
-            self.status_update.emit("Window switching stopped")
+                matches = gw.getWindowsWithTitle(target)
+                if not matches:
+                    return False, f"Window disappeared: {target}"
+                window = matches[0]
+                try:
+                    window.activate()
+                except Exception as exc:
+                    # pygetwindow raises "Error code from Windows: 0 - The
+                    # operation completed successfully" even on success.
+                    if "Error code from Windows: 0" not in str(exc):
+                        raise
+        except Exception as exc:
+            return False, f"Switch failed: {exc}"
+        self._last_title = target
+        return True, target

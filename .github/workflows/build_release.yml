@@ -1,8 +1,10 @@
 name: Build and Release
 
 on:
+  # Only release from main (previously every push to ANY branch created a
+  # new GitHub release). Can also be started manually from the Actions tab.
   push:
-    branches: [ "**" ]
+    branches: [ "main" ]
   workflow_dispatch:
 
 permissions:

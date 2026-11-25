@@ -149,4 +149,114 @@ QTextEdit {
 QFrame {
     background-color: transparent;
 }
+
+QPushButton#startButton {
+    background-color: #27ae60;
+    font-size: 11pt;
+}
+
+QPushButton#startButton:hover {
+    background-color: #2ecc71;
+}
+
+QPushButton#startButton:pressed {
+    background-color: #1e8449;
+}
+
+QPushButton#stopButton {
+    font-size: 11pt;
+}
+
+QPushButton#secondaryButton {
+    background-color: #3a3a3a;
+    border: 1px solid #555555;
+}
+
+QPushButton#secondaryButton:hover {
+    background-color: #4a4a4a;
+}
+
+QLabel#hint {
+    color: #999999;
+    font-size: 8pt;
+    font-weight: normal;
+}
+
+QLabel#monoBox {
+    font-family: 'Consolas', monospace;
+    color: #3daee9;
+    padding: 5px;
+    border: 1px solid #3a3a3a;
+    border-radius: 4px;
+    background-color: #1e1e1e;
+}
+
+QComboBox, QKeySequenceEdit, QLineEdit {
+    background-color: #3a3a3a;
+    border: 1px solid #555555;
+    border-radius: 3px;
+    padding: 4px;
+    min-width: 60px;
+}
+
+QComboBox:focus, QKeySequenceEdit:focus, QLineEdit:focus {
+    border: 1px solid #3daee9;
+}
+
+QComboBox:disabled {
+    color: #555555;
+    background-color: #2b2b2b;
+}
+
+QComboBox QAbstractItemView {
+    background-color: #3a3a3a;
+    selection-background-color: #3daee9;
+}
+
+QCheckBox:disabled {
+    color: #555555;
+}
+
+QCheckBox::indicator:disabled {
+    border: 1px solid #3a3a3a;
+    background-color: #2b2b2b;
+}
+
+QCheckBox::indicator:checked:disabled {
+    background-color: #2c5d78;
+    border: 1px solid #2c5d78;
+}
+
+QScrollBar:vertical {
+    background: #2b2b2b;
+    width: 10px;
+    margin: 0;
+}
+
+QScrollBar::handle:vertical {
+    background: #4a4a4a;
+    border-radius: 4px;
+    min-height: 24px;
+}
+
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0;
+}
+
+QScrollArea, QScrollArea > QWidget > QWidget {
+    background-color: transparent;
+}
+
+QMenu {
+    background-color: #2b2b2b;
+    border: 1px solid #555555;
+}
+
+QMenu::item:selected {
+    background-color: #3daee9;
+}
+
+QMenu::item:disabled {
+    color: #888888;
+}
 """

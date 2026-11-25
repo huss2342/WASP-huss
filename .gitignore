@@ -1,1 +1,9 @@
 venv/
+.venv/
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.spec
+core/version.txt
+.pytest_cache/

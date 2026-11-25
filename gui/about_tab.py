@@ -9,6 +9,17 @@ import os
 import sys
 from core import VERSION
 
+def version_tuple(text):
+    """'v1.2.10' -> (1, 2, 10). Non-numeric parts are ignored."""
+    parts = []
+    for piece in str(text).strip().lstrip("vV").split("."):
+        digits = "".join(ch for ch in piece if ch.isdigit())
+        if not digits:
+            break
+        parts.append(int(digits))
+    return tuple(parts)
+
+
 class UpdateChecker(QThread):
     finished = pyqtSignal(dict)
     def run(self):
@@ -135,7 +146,7 @@ class AboutTab(QWidget):
             data = result["data"]
             latest_tag = data.get("tag_name", "").lstrip('v')
             current_version = VERSION.lstrip('v')
-            if latest_tag and latest_tag != current_version:
+            if latest_tag and version_tuple(latest_tag) > version_tuple(current_version):
                 reply = QMessageBox.question(
                     self, 
                     "Update Available", 
