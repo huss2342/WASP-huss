@@ -1,4 +1,4 @@
-PyQt6
-pyautogui
-pynput
-pygetwindow; sys_platform != "linux"
+PyQt6>=6.5
+pyautogui>=0.9.54
+pynput>=1.7.6
+pygetwindow>=0.0.9; sys_platform != "linux"
