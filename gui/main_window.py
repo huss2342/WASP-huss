@@ -3,10 +3,9 @@ import random
 
 from PyQt6.QtCore import Qt, QTime, QTimer
 from PyQt6.QtGui import QFont, QKeySequence, QShortcut
-from PyQt6.QtWidgets import (QApplication, QCheckBox, QFrame, QGridLayout,
-                             QGroupBox, QHBoxLayout, QLabel, QMainWindow,
-                             QMessageBox, QPushButton, QTabWidget, QTextEdit,
-                             QTimeEdit, QVBoxLayout, QWidget, QScrollArea)
+from PyQt6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel,
+                             QMainWindow, QMessageBox, QPushButton,
+                             QTabWidget, QVBoxLayout, QWidget, QScrollArea)
 
 from core.engine import PAUSED, RUNNING, STARTING, STOPPED, ActivityEngine
 from core.hotkeys import HotkeyManager
@@ -14,10 +13,10 @@ from core.scheduler import Scheduler
 from core.settings import DEFAULTS, HOTKEY_ACTIONS
 from core.timing import format_duration
 from gui.about_tab import AboutTab
+from gui.tabs import control, log, schedule, settings_tab, windows
+from gui.tabs.settings_tab import HOTKEY_KEYS
 from gui.tray import TrayController, status_icon
-from gui.widgets import (HotkeyEdit, IntervalEditor, bind_checkbox,
-                         bind_combobox, bind_spinbox, bind_time, make_combo,
-                         native_hotkey_text, spin, validate_hotkey)
+from gui.widgets import native_hotkey_text, validate_hotkey
 
 RANDOM_TITLES = [
     "System Configuration", "Display Settings", "Volume Control",
@@ -38,16 +37,6 @@ SLOGANS = [
     "Restoring Balance in the Age of Surveillance",
     "Your Well-Being Over Their Metrics",
 ]
-
-HOTKEY_KEYS = list(HOTKEY_ACTIONS)
-
-
-def _hint(text):
-    label = QLabel(text)
-    label.setWordWrap(True)
-    label.setObjectName("hint")
-    return label
-
 
 class MainWindow(QMainWindow):
     """Main application window."""
@@ -165,269 +154,21 @@ class MainWindow(QMainWindow):
         self.hotkey_hint.setStyleSheet("color: #f39c12; font-size: 9pt;")
         layout.addWidget(self.hotkey_hint)
 
+    # Tab builders live in gui/tabs/; these wrappers keep the public API.
     def create_control_tab(self):
-        s = self.settings
-        tab = QWidget()
-        layout = QVBoxLayout(tab)
-        layout.setSpacing(8)
-
-        group = QGroupBox("What to simulate")
-        grid = QGridLayout()
-        grid.setColumnStretch(1, 1)
-        grid.setVerticalSpacing(8)
-        row = 0
-
-        # --- Mouse movement -------------------------------------------
-        self.move_box = bind_checkbox(QCheckBox("Move mouse"), s, "move_enabled")
-        move_opts = QWidget()
-        mo = QHBoxLayout(move_opts)
-        mo.setContentsMargins(0, 0, 0, 0)
-        mo.addWidget(QLabel("Speed"))
-        self.speed_spinbox = bind_spinbox(spin(0.1, 5.0, " x", double=True, step=0.1), s, "move_speed")
-        mo.addWidget(self.speed_spinbox)
-        mo.addWidget(QLabel("Area"))
-        self.area_combo = bind_combobox(make_combo([("Whole screen", "screen"),
-                                                    ("Near the cursor", "nearby")]), s, "move_area")
-        mo.addWidget(self.area_combo)
-        mo.addStretch()
-        grid.addWidget(self.move_box, row, 0)
-        grid.addWidget(move_opts, row, 1)
-        row += 1
-
-        pause_opts = QWidget()
-        po = QHBoxLayout(pause_opts)
-        po.setContentsMargins(0, 0, 0, 0)
-        po.addWidget(QLabel("Rest between moves"))
-        self.pause_min = bind_spinbox(spin(0.0, 60.0, " s", double=True, step=0.5), s, "move_pause_min")
-        self.pause_max = bind_spinbox(spin(0.0, 60.0, " s", double=True, step=0.5), s, "move_pause_max")
-        self.pause_min.valueChanged.connect(
-            lambda v: self.pause_max.setValue(v) if v > self.pause_max.value() else None)
-        self.pause_max.valueChanged.connect(
-            lambda v: self.pause_min.setValue(v) if v < self.pause_min.value() else None)
-        po.addWidget(self.pause_min)
-        po.addWidget(QLabel("to"))
-        po.addWidget(self.pause_max)
-        po.addStretch()
-        grid.addWidget(pause_opts, row, 1)
-        row += 1
-        self._link_enabled(self.move_box, [move_opts, pause_opts])
-
-        # --- Clicking ---------------------------------------------------
-        self.click_box = bind_checkbox(QCheckBox("Click"), s, "click_enabled")
-        self.click_box.setToolTip("Untick to never click - the mouse will only move")
-        self.click_interval = IntervalEditor(s, "click", 1, 3600)
-        grid.addWidget(self.click_box, row, 0)
-        grid.addWidget(self.click_interval, row, 1)
-        row += 1
-        self._link_enabled(self.click_box, [self.click_interval])
-
-        # --- Scrolling --------------------------------------------------
-        self.scroll_box = bind_checkbox(QCheckBox("Scroll"), s, "scroll_enabled")
-        grid.addWidget(self.scroll_box, row, 0)
-        grid.addWidget(_hint("1-3 wheel notches every few seconds"), row, 1)
-        row += 1
-
-        # --- Keyboard ---------------------------------------------------
-        self.key_box = bind_checkbox(QCheckBox("Press a key"), s, "keyboard_enabled")
-        key_opts = QWidget()
-        ko = QVBoxLayout(key_opts)
-        ko.setContentsMargins(0, 0, 0, 0)
-        key_row = QHBoxLayout()
-        key_row.addWidget(QLabel("Key"))
-        self.key_combo = bind_combobox(make_combo([("Shift", "shift"), ("Ctrl", "ctrl"),
-                                                   ("F15 (Windows/macOS)", "f15")]),
-                                       s, "keyboard_key")
-        key_row.addWidget(self.key_combo)
-        key_row.addStretch()
-        ko.addLayout(key_row)
-        self.key_interval = IntervalEditor(s, "keyboard", 5, 3600)
-        ko.addWidget(self.key_interval)
-        grid.addWidget(self.key_box, row, 0, Qt.AlignmentFlag.AlignTop)
-        grid.addWidget(key_opts, row, 1)
-        row += 1
-        self._link_enabled(self.key_box, [key_opts])
-
-        # --- Window switching (details on the Windows tab) --------------
-        self.switch_box = bind_checkbox(QCheckBox("Switch windows"), s, "switch_enabled")
-        self.switch_summary = _hint("")
-        grid.addWidget(self.switch_box, row, 0)
-        grid.addWidget(self.switch_summary, row, 1)
-        row += 1
-
-        group.setLayout(grid)
-        layout.addWidget(group)
-        layout.addWidget(_hint(
-            "Changes apply immediately, even while running. Everything stops together "
-            "when you press Stop or the panic key."))
-        layout.addStretch()
-        return tab
+        return control.create_control_tab(self)
 
     def create_scheduler_tab(self):
-        s = self.settings
-        tab = QWidget()
-        layout = QVBoxLayout(tab)
-
-        group = QGroupBox("Time Schedule")
-        g = QGridLayout()
-        self.scheduler_checkbox = bind_checkbox(QCheckBox("Enable Scheduler"), s, "schedule_enabled")
-        g.addWidget(self.scheduler_checkbox, 0, 0, 1, 2)
-        g.addWidget(QLabel("Start:"), 1, 0)
-        self.start_time_edit = bind_time(QTimeEdit(), s, "schedule_start")
-        g.addWidget(self.start_time_edit, 1, 1)
-        g.addWidget(QLabel("End:"), 2, 0)
-        self.end_time_edit = bind_time(QTimeEdit(), s, "schedule_end")
-        g.addWidget(self.end_time_edit, 2, 1)
-        self.weekdays_box = bind_checkbox(QCheckBox("Weekdays only (Mon-Fri)"), s, "schedule_weekdays_only")
-        g.addWidget(self.weekdays_box, 3, 0, 1, 2)
-        g.setColumnStretch(2, 1)
-        group.setLayout(g)
-        layout.addWidget(group)
-
-        status_group = QGroupBox("Current Status")
-        sl = QVBoxLayout()
-        self.scheduler_status = QLabel("Scheduler: Disabled")
-        self.scheduler_status.setStyleSheet("font-weight: bold; color: #888888;")
-        sl.addWidget(self.scheduler_status)
-        status_group.setLayout(sl)
-        layout.addWidget(status_group)
-
-        layout.addWidget(_hint(
-            "Activity starts when the window opens and stops when it closes. Edits apply "
-            "immediately. Overnight windows such as 22:00 - 06:00 work too. If you stop "
-            "WASP manually during the window it stays stopped until the next window."))
-        layout.addStretch()
-        return tab
+        return schedule.create_scheduler_tab(self)
 
     def create_window_switcher_tab(self):
-        s = self.settings
-        tab = QWidget()
-        layout = QVBoxLayout(tab)
-
-        group = QGroupBox("Window Switcher Settings")
-        gl = QVBoxLayout()
-        self.window_switcher_enable = bind_checkbox(QCheckBox("Enable Window Switching"), s, "switch_enabled")
-        gl.addWidget(self.window_switcher_enable)
-        interval_row = QHBoxLayout()
-        interval_row.addWidget(QLabel("Switch"))
-        self.switch_interval = IntervalEditor(s, "switch", 10, 3600)
-        interval_row.addWidget(self.switch_interval)
-        gl.addLayout(interval_row)
-        self.ignore_system_checkbox = bind_checkbox(QCheckBox("Ignore system windows"), s, "switch_ignore_system")
-        gl.addWidget(self.ignore_system_checkbox)
-        refresh_btn = QPushButton("Refresh Window List")
-        refresh_btn.setMaximumWidth(180)
-        refresh_btn.clicked.connect(self.refresh_windows_list)
-        gl.addWidget(refresh_btn)
-        group.setLayout(gl)
-        layout.addWidget(group)
-
-        current_group = QGroupBox("Last Switched Window")
-        cl = QVBoxLayout()
-        self.current_window_label = QLabel("None")
-        self.current_window_label.setObjectName("monoBox")
-        self.current_window_label.setWordWrap(True)
-        cl.addWidget(self.current_window_label)
-        current_group.setLayout(cl)
-        layout.addWidget(current_group)
-
-        layout.addWidget(_hint("Window switching only happens while WASP is running (Start)."))
-        layout.addStretch()
-        return tab
+        return windows.create_window_switcher_tab(self)
 
     def create_settings_tab(self):
-        s = self.settings
-        tab = QWidget()
-        layout = QVBoxLayout(tab)
-
-        # --- Hotkeys ------------------------------------------------------
-        hk_group = QGroupBox("Keyboard shortcuts (work even when the window is hidden)")
-        hk = QGridLayout()
-        self.hotkey_edits = {}
-        for row, key in enumerate(HOTKEY_KEYS):
-            hk.addWidget(QLabel(HOTKEY_ACTIONS[key]), row, 0)
-            edit = HotkeyEdit()
-            edit.set_portable_text(s[key])
-            edit.focus_changed.connect(self.hotkeys.set_suspended)
-            edit.editingFinished.connect(lambda k=key: self._hotkey_edited(k))
-            # The clear button empties the sequence without "finishing" an edit
-            edit.keySequenceChanged.connect(
-                lambda seq, k=key: self._hotkey_edited(k) if seq.isEmpty() else None)
-            hk.addWidget(edit, row, 1)
-            self.hotkey_edits[key] = edit
-        reset_btn = QPushButton("Reset shortcuts")
-        reset_btn.setObjectName("secondaryButton")
-        reset_btn.clicked.connect(lambda: s.reset(HOTKEY_KEYS))
-        hk.addWidget(reset_btn, len(HOTKEY_KEYS), 1, Qt.AlignmentFlag.AlignRight)
-        self.hotkey_status = _hint("")
-        hk.addWidget(self.hotkey_status, len(HOTKEY_KEYS) + 1, 0, 1, 2)
-        hk.setColumnStretch(1, 1)
-        hk_group.setLayout(hk)
-        layout.addWidget(hk_group)
-
-        # --- User activity ----------------------------------------------
-        ua_group = QGroupBox("When I use the mouse or keyboard while WASP runs")
-        ua = QGridLayout()
-        self.user_input_combo = bind_combobox(make_combo([
-            ("Pause, and resume once I'm idle again", "pause"),
-            ("Stop completely", "stop"),
-            ("Keep going (ignore me)", "ignore"),
-        ]), s, "on_user_input")
-        ua.addWidget(self.user_input_combo, 0, 0, 1, 2)
-        ua.addWidget(QLabel("Resume after being idle for"), 1, 0)
-        self.resume_spin = bind_spinbox(spin(5, 3600), s, "resume_after")
-        ua.addWidget(self.resume_spin, 1, 1)
-        ua.addWidget(QLabel("Delay after pressing Start"), 2, 0)
-        self.delay_spin = bind_spinbox(spin(0, 30), s, "start_delay")
-        self.delay_spin.setToolTip("Gives you time to let go of the mouse")
-        ua.addWidget(self.delay_spin, 2, 1)
-        ua.setColumnStretch(2, 1)
-        ua_group.setLayout(ua)
-        layout.addWidget(ua_group)
-        self.user_input_combo.currentIndexChanged.connect(
-            lambda _i: self.resume_spin.setEnabled(self.settings["on_user_input"] == "pause"))
-        self.resume_spin.setEnabled(s["on_user_input"] == "pause")
-
-        # --- Window & tray ----------------------------------------------
-        wt_group = QGroupBox("Window and tray")
-        wt = QGridLayout()
-        wt.addWidget(QLabel("Close button (X)"), 0, 0)
-        self.close_combo = bind_combobox(make_combo([
-            ("Quits WASP completely", "quit"),
-            ("Hides WASP to the tray", "tray"),
-        ]), s, "close_action")
-        wt.addWidget(self.close_combo, 0, 1)
-        wt.addWidget(bind_checkbox(QCheckBox("Esc hides the window"), s, "esc_hides"), 1, 0, 1, 2)
-        wt.addWidget(bind_checkbox(QCheckBox("Start hidden in the tray"), s, "start_hidden"), 2, 0, 1, 2)
-        wt.addWidget(bind_checkbox(QCheckBox("Start activity automatically when WASP opens"), s,
-                                   "start_active"), 3, 0, 1, 2)
-        wt.addWidget(bind_checkbox(QCheckBox("Show tray notifications"), s, "notifications"), 4, 0, 1, 2)
-        wt.setColumnStretch(2, 1)
-        wt_group.setLayout(wt)
-        layout.addWidget(wt_group)
-
-        reset_all = QPushButton("Reset all settings to defaults")
-        reset_all.setObjectName("secondaryButton")
-        reset_all.clicked.connect(self._reset_all_settings)
-        layout.addWidget(reset_all, alignment=Qt.AlignmentFlag.AlignRight)
-        layout.addStretch()
-        return tab
+        return settings_tab.create_settings_tab(self)
 
     def create_status_tab(self):
-        tab = QWidget()
-        layout = QVBoxLayout(tab)
-        group = QGroupBox("Activity Log")
-        gl = QVBoxLayout()
-        self.status_display = QTextEdit()
-        self.status_display.setReadOnly(True)
-        self.status_display.document().setMaximumBlockCount(1000)
-        clear_btn = QPushButton("Clear Log")
-        clear_btn.setMaximumWidth(110)
-        clear_btn.clicked.connect(self.status_display.clear)
-        gl.addWidget(self.status_display)
-        gl.addWidget(clear_btn, alignment=Qt.AlignmentFlag.AlignRight)
-        group.setLayout(gl)
-        layout.addWidget(group)
-        return tab
+        return log.create_status_tab(self)
 
     def create_footer(self, layout):
         frame = QFrame()
