@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/github/v/tag/Deadpool2000/WASP?label=version&color=blue)
+![Version](https://img.shields.io/github/v/tag/huss2342/WASP-huss?label=version&color=blue)
 ![Python](https://img.shields.io/badge/python-3.8+-green)
 ![Status](https://img.shields.io/badge/status-always%20productive-brightgreen)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)
@@ -128,10 +128,10 @@ sudo apt-get install python3-tk python3-dev wmctrl
 
 **Boom!** You're now in control of your own time! 🎉
 
-### Alternative: standalone executable (Only for)
+### Alternative: standalone executable (Windows / Linux / macOS)
 Use the **pre-built executable** if you don't want to install Python or just want to get up and running quickly.
 
-1.  **Download the latest release** from the [Releases](https://github.com/Deadpool2000/WASP/releases) page.
+1.  **Download the latest release** from the [Releases](https://github.com/huss2342/WASP-huss/releases) page.
 2.  Or check the `output` folder if you cloned the repo.
 3.  Double-click `WASP.exe` and enjoy your freedom!
 
@@ -471,7 +471,7 @@ Want to add features? PRs welcome! Let's fight the good fight together.
 
 Got questions? Need help? Want to share your success story?
 
-🐛 **Issues**: [GitHub Issues](https://github.com/Deadpool2000/WASP/issues)
+🐛 **Issues**: [GitHub Issues](https://github.com/huss2342/WASP-huss/issues)
 
 
 ---
