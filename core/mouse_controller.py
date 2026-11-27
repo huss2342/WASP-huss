@@ -52,19 +52,54 @@ def natural_path(start, end, duration, rng=random):
             for i in range(steps + 1)]
 
 
+def virtual_screen_bounds(fallback_size):
+    """Return the desktop rectangle spanning all monitors as ``(x0, y0, w, h)``.
+
+    On Windows this is the virtual screen, whose origin is negative when a
+    monitor sits left of / above the primary one. Elsewhere (or if the query
+    fails) it falls back to ``(0, 0, w, h)`` from ``fallback_size`` - usually
+    ``pyautogui.size()``, the primary monitor.
+    """
+    if sys.platform.startswith("win"):
+        try:
+            import ctypes
+            metrics = ctypes.windll.user32.GetSystemMetrics
+            # SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN
+            x0, y0, w, h = (metrics(i) for i in (76, 77, 78, 79))
+            if w > 0 and h > 0:
+                return (x0, y0, w, h)
+        except Exception:
+            pass
+    width, height = fallback_size
+    return (0, 0, width, height)
+
+
+def _as_bounds(screen):
+    """Normalise ``(w, h)`` or ``(x0, y0, w, h)`` to ``(x0, y0, w, h)``."""
+    if len(screen) == 2:
+        return (0, 0, screen[0], screen[1])
+    x0, y0, w, h = screen
+    return (x0, y0, w, h)
+
+
 def random_target(current, screen_size, area="screen", rng=random,
                   margin=100, nearby_radius=150):
-    """Pick the next destination for the cursor."""
-    width, height = screen_size
+    """Pick the next destination for the cursor.
+
+    ``screen_size`` is either ``(w, h)`` (origin 0, 0) or a bounds rectangle
+    ``(x0, y0, w, h)`` such as returned by :func:`virtual_screen_bounds`.
+    """
+    x0, y0, width, height = _as_bounds(screen_size)
     if area == "nearby":
         cx, cy = current
         tx = cx + rng.randint(-nearby_radius, nearby_radius)
         ty = cy + rng.randint(-nearby_radius, nearby_radius)
-        return (min(max(tx, 10), width - 10), min(max(ty, 10), height - 10))
+        return (min(max(tx, x0 + 10), x0 + width - 10),
+                min(max(ty, y0 + 10), y0 + height - 10))
     margin_x = min(margin, max(0, width // 4))
     margin_y = min(margin, max(0, height // 4))
-    return (rng.randint(margin_x, width - margin_x),
-            rng.randint(margin_y, height - margin_y))
+    return (rng.randint(x0 + margin_x, x0 + width - margin_x),
+            rng.randint(y0 + margin_y, y0 + height - margin_y))
 
 
 class MouseMover:
