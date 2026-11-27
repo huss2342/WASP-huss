@@ -9,6 +9,7 @@ from PyQt6.QtCore import QTimer
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication
 
+from core.resources import resource_path
 from core.single_instance import SingleInstance
 
 APP_NAMES = [
@@ -105,8 +106,9 @@ def main(argv=None):
     from core.settings import Settings
 
     app.setStyleSheet(MAIN_STYLE)
-    if os.path.exists("icon.ico"):
-        app.setWindowIcon(QIcon("icon.ico"))
+    icon_path = resource_path("icon.ico")
+    if icon_path:
+        app.setWindowIcon(QIcon(icon_path))
 
     # Import pyautogui on the main thread (macOS prefers this) and turn
     # failures into a readable message instead of a silent exit.
