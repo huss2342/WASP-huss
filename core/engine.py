@@ -323,21 +323,19 @@ class ActivityEngine(QThread):
         return self._active.get(f"{name}_enabled") and time.monotonic() >= self._next.get(name, 0)
 
     def _do_due_work(self):
+        # Each _do_X schedules its own next deadline; this only dispatches.
         if self._due("switch"):
             self._do_switch()
-            self._advance("switch")
         if self._stopping():
             return
         if self._due("keyboard"):
             self._do_key()
-            self._advance("keyboard")
         if self._due("click"):
             self._do_click()
         if self._due("scroll"):
             self._do_scroll()
         if self._due("move"):
             self._do_move()
-            self._next["move"] = time.monotonic() + self._move_pause()
 
     def _idle_until_next(self):
         names = [n for n in ("move", "scroll") + TIMED_ACTIVITIES
@@ -370,11 +368,13 @@ class ActivityEngine(QThread):
         finally:
             self._ignore_input_until = time.monotonic() + 0.75
         self.keys += 1
+        self._advance("keyboard")
         self.key_pressed.emit(self.keys)
         self.status.emit(f"Pressed {key.upper()}")
 
     def _do_switch(self):
         ok, info = self.switcher.switch_to_random_window()
+        self._advance("switch")
         if ok:
             self._last_switch_error = None
             self.switches += 1
@@ -410,3 +410,5 @@ class ActivityEngine(QThread):
         # otherwise the spot the user dragged the mouse to would be treated as
         # "ours" and the take-over would go unnoticed.
         self.mouse.move_naturally(tx, ty, duration, on_step=on_step, on_moved=on_moved)
+        # Pause counts from the end of the movement, not its start.
+        self._next["move"] = time.monotonic() + self._move_pause()
