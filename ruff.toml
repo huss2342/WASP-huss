@@ -1,0 +1,10 @@
+# Lint config tuned so the existing code base passes as-is.
+# Formatting-only rules are ignored; tighten later once the code is cleaned up.
+
+[lint]
+select = ["E", "F", "W"]
+ignore = [
+    "E501",  # line-too-long: many long UI/log strings
+    "W291",  # trailing-whitespace
+    "W293",  # blank-line-with-whitespace
+]
