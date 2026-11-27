@@ -1,64 +1,65 @@
 name: Build and Release
 
 on:
-  # Only release from main (previously every push to ANY branch created a
-  # new GitHub release). Can also be started manually from the Actions tab.
+  # Releases are cut only by pushing a version tag (e.g. `git tag v1.2.3 &&
+  # git push origin v1.2.3`) or by starting the workflow manually. Ordinary
+  # pushes to main no longer create a release + auto-incremented tag.
   push:
-    branches: [ "main" ]
+    tags: [ "v*" ]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.2.3). Created at the selected ref if it does not exist."
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 jobs:
+  test:
+    name: Test
+    # Reusable call: tests.yml must declare `on: workflow_call`.
+    uses: ./.github/workflows/tests.yml
+    permissions:
+      contents: read
+
   create_release:
     name: Create Release
+    needs: test
     runs-on: ubuntu-latest
     outputs:
       upload_url: ${{ steps.create_release.outputs.upload_url }}
-      tag_name: ${{ steps.tag_generator.outputs.tag_name }}
+      tag_name: ${{ steps.tag.outputs.tag_name }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Generate Tag Name
-        id: tag_generator
+      - name: Resolve Release Tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          git fetch --tags
-          
-          # Get the latest tag, default to v0.0.0 if none exists
-          LATEST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
-          echo "Latest tag found: $LATEST_TAG"
-          
-          # Remove 'v' prefix
-          VERSION=${LATEST_TAG#v}
-          
-          # Split version into array (assuming vX.Y.Z)
-          IFS='.' read -r -a parts <<< "$VERSION"
-          
-          # Calculate new version
-          if [ ${#parts[@]} -eq 3 ]; then
-            # Standard X.Y.Z format
-            MAJOR=${parts[0]}
-            MINOR=${parts[1]}
-            PATCH=${parts[2]}
-            NEW_PATCH=$((PATCH + 1))
-            NEW_TAG="v$MAJOR.$MINOR.$NEW_PATCH"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="$INPUT_TAG"
           else
-             # Fail-safe / Initial formatting
-             NEW_TAG="v0.0.1"
+            TAG="$REF_NAME"
           fi
-          
-          echo "Generated new tag: $NEW_TAG"
-          echo "tag_name=$NEW_TAG" >> $GITHUB_OUTPUT
+          # Strict format check: the tag is reused in file names and shell
+          # commands by later steps, so reject anything unexpected.
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$'; then
+            echo "::error::Invalid release tag '$TAG' (expected vX.Y.Z or vX.Y.Z-suffix)"
+            exit 1
+          fi
+          echo "Release tag: $TAG"
+          echo "tag_name=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Create Release
         id: create_release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.tag_generator.outputs.tag_name }}
-          name: Release ${{ steps.tag_generator.outputs.tag_name }}
+          tag_name: ${{ steps.tag.outputs.tag_name }}
+          target_commitish: ${{ github.sha }}
+          name: Release ${{ steps.tag.outputs.tag_name }}
           draft: false
           prerelease: false
           generate_release_notes: true
@@ -67,7 +68,7 @@ jobs:
 
   build:
     name: Build Executable
-    needs: create_release
+    needs: [test, create_release]
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -199,6 +200,23 @@ jobs:
             cp "dist/WASP-${{ env.VERSION_TAG }}-macos.dmg" output/
             cp "dist/WASP-${{ env.VERSION_TAG }}-macos.app.zip" output/
           fi
+
+      - name: Generate SHA256 Checksums
+        shell: bash
+        run: |
+          case "${{ runner.os }}" in
+            Windows) OS_NAME=windows ;;
+            Linux)   OS_NAME=linux ;;
+            macOS)   OS_NAME=macos ;;
+          esac
+          cd output
+          SUMS="SHA256SUMS-${OS_NAME}.txt"
+          if command -v sha256sum >/dev/null 2>&1; then
+            sha256sum -b WASP-* > "$SUMS"
+          else
+            shasum -a 256 -b WASP-* > "$SUMS"
+          fi
+          cat "$SUMS"
 
       - name: Upload Release Assets
         uses: softprops/action-gh-release@v2
