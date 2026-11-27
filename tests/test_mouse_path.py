@@ -1,7 +1,10 @@
 import math
 import random
 
-from core.mouse_controller import ease_in_out_quad, natural_path, random_target
+import pytest
+
+from core.mouse_controller import (ease_in_out_quad, natural_path, random_target,
+                                   virtual_screen_bounds)
 
 
 def test_path_starts_and_ends_at_targets():
@@ -32,3 +35,41 @@ def test_random_target_stays_on_screen():
         assert 10 <= x <= 1270 and 10 <= y <= 790
         x, y = random_target((640, 400), (1280, 800), "screen", rng)
         assert 100 <= x <= 1180 and 100 <= y <= 700
+
+
+@pytest.mark.parametrize("bounds", [
+    (0, 0, 1280, 800),
+    (-1920, 0, 3840, 1080),       # monitor left of primary
+    (-1280, -1024, 3200, 2104),   # monitors left of and above primary
+])
+def test_random_target_stays_within_bounds(bounds):
+    x0, y0, w, h = bounds
+    rng = random.Random(7)
+    corners = [(x0, y0), (x0 + w, y0 + h), (x0 + w // 2, y0 + h // 2)]
+    for _ in range(500):
+        for cur in corners:
+            x, y = random_target(cur, bounds, "nearby", rng)
+            assert x0 + 10 <= x <= x0 + w - 10 and y0 + 10 <= y <= y0 + h - 10
+        x, y = random_target(corners[2], bounds, "screen", rng)
+        assert x0 + 100 <= x <= x0 + w - 100 and y0 + 100 <= y <= y0 + h - 100
+
+
+def test_random_target_reaches_negative_origin_monitor():
+    rng = random.Random(3)
+    xs = [random_target((0, 0), (-1920, 0, 3840, 1080), "screen", rng)[0] for _ in range(500)]
+    assert min(xs) < 0 < max(xs)
+
+
+def test_random_target_two_tuple_matches_zero_origin_rect():
+    a = [random_target((640, 400), (1280, 800), area, random.Random(11))
+         for area in ("screen", "nearby")]
+    b = [random_target((640, 400), (0, 0, 1280, 800), area, random.Random(11))
+         for area in ("screen", "nearby")]
+    assert a == b
+
+
+def test_virtual_screen_bounds_shape_and_fallback(monkeypatch):
+    x0, y0, w, h = virtual_screen_bounds((1280, 800))
+    assert w > 0 and h > 0
+    monkeypatch.setattr("core.mouse_controller.sys.platform", "linux")
+    assert virtual_screen_bounds((1280, 800)) == (0, 0, 1280, 800)

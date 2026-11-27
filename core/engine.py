@@ -387,8 +387,9 @@ class ActivityEngine(QThread):
 
     def _do_move(self):
         pos = self._position()
-        width, height = self._pg.size()
-        tx, ty = random_target(pos, (width, height), self._active.get("move_area", "screen"))
+        from core.mouse_controller import virtual_screen_bounds
+        bounds = virtual_screen_bounds(self._pg.size())  # all monitors, not just primary
+        tx, ty = random_target(pos, bounds, self._active.get("move_area", "screen"))
         duration = 0.5 / max(0.1, float(self._active.get("move_speed", 1.0)))
 
         def on_step():
