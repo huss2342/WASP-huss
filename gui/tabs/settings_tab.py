@@ -1,0 +1,89 @@
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import (QCheckBox, QGridLayout, QGroupBox, QLabel,
+                             QPushButton, QVBoxLayout, QWidget)
+
+from core.settings import HOTKEY_ACTIONS
+from gui.tabs.common import hint
+from gui.widgets import (HotkeyEdit, bind_checkbox, bind_combobox,
+                         bind_spinbox, make_combo, spin)
+
+HOTKEY_KEYS = list(HOTKEY_ACTIONS)
+
+
+def create_settings_tab(win):
+    s = win.settings
+    tab = QWidget()
+    layout = QVBoxLayout(tab)
+
+    # --- Hotkeys ------------------------------------------------------
+    hk_group = QGroupBox("Keyboard shortcuts (work even when the window is hidden)")
+    hk = QGridLayout()
+    win.hotkey_edits = {}
+    for row, key in enumerate(HOTKEY_KEYS):
+        hk.addWidget(QLabel(HOTKEY_ACTIONS[key]), row, 0)
+        edit = HotkeyEdit()
+        edit.set_portable_text(s[key])
+        edit.focus_changed.connect(win.hotkeys.set_suspended)
+        edit.editingFinished.connect(lambda k=key: win._hotkey_edited(k))
+        # The clear button empties the sequence without "finishing" an edit
+        edit.keySequenceChanged.connect(
+            lambda seq, k=key: win._hotkey_edited(k) if seq.isEmpty() else None)
+        hk.addWidget(edit, row, 1)
+        win.hotkey_edits[key] = edit
+    reset_btn = QPushButton("Reset shortcuts")
+    reset_btn.setObjectName("secondaryButton")
+    reset_btn.clicked.connect(lambda: s.reset(HOTKEY_KEYS))
+    hk.addWidget(reset_btn, len(HOTKEY_KEYS), 1, Qt.AlignmentFlag.AlignRight)
+    win.hotkey_status = hint("")
+    hk.addWidget(win.hotkey_status, len(HOTKEY_KEYS) + 1, 0, 1, 2)
+    hk.setColumnStretch(1, 1)
+    hk_group.setLayout(hk)
+    layout.addWidget(hk_group)
+
+    # --- User activity ----------------------------------------------
+    ua_group = QGroupBox("When I use the mouse or keyboard while WASP runs")
+    ua = QGridLayout()
+    win.user_input_combo = bind_combobox(make_combo([
+        ("Pause, and resume once I'm idle again", "pause"),
+        ("Stop completely", "stop"),
+        ("Keep going (ignore me)", "ignore"),
+    ]), s, "on_user_input")
+    ua.addWidget(win.user_input_combo, 0, 0, 1, 2)
+    ua.addWidget(QLabel("Resume after being idle for"), 1, 0)
+    win.resume_spin = bind_spinbox(spin(5, 3600), s, "resume_after")
+    ua.addWidget(win.resume_spin, 1, 1)
+    ua.addWidget(QLabel("Delay after pressing Start"), 2, 0)
+    win.delay_spin = bind_spinbox(spin(0, 30), s, "start_delay")
+    win.delay_spin.setToolTip("Gives you time to let go of the mouse")
+    ua.addWidget(win.delay_spin, 2, 1)
+    ua.setColumnStretch(2, 1)
+    ua_group.setLayout(ua)
+    layout.addWidget(ua_group)
+    win.user_input_combo.currentIndexChanged.connect(
+        lambda _i: win.resume_spin.setEnabled(win.settings["on_user_input"] == "pause"))
+    win.resume_spin.setEnabled(s["on_user_input"] == "pause")
+
+    # --- Window & tray ----------------------------------------------
+    wt_group = QGroupBox("Window and tray")
+    wt = QGridLayout()
+    wt.addWidget(QLabel("Close button (X)"), 0, 0)
+    win.close_combo = bind_combobox(make_combo([
+        ("Quits WASP completely", "quit"),
+        ("Hides WASP to the tray", "tray"),
+    ]), s, "close_action")
+    wt.addWidget(win.close_combo, 0, 1)
+    wt.addWidget(bind_checkbox(QCheckBox("Esc hides the window"), s, "esc_hides"), 1, 0, 1, 2)
+    wt.addWidget(bind_checkbox(QCheckBox("Start hidden in the tray"), s, "start_hidden"), 2, 0, 1, 2)
+    wt.addWidget(bind_checkbox(QCheckBox("Start activity automatically when WASP opens"), s,
+                               "start_active"), 3, 0, 1, 2)
+    wt.addWidget(bind_checkbox(QCheckBox("Show tray notifications"), s, "notifications"), 4, 0, 1, 2)
+    wt.setColumnStretch(2, 1)
+    wt_group.setLayout(wt)
+    layout.addWidget(wt_group)
+
+    reset_all = QPushButton("Reset all settings to defaults")
+    reset_all.setObjectName("secondaryButton")
+    reset_all.clicked.connect(win._reset_all_settings)
+    layout.addWidget(reset_all, alignment=Qt.AlignmentFlag.AlignRight)
+    layout.addStretch()
+    return tab
