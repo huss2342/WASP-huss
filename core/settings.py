@@ -65,6 +65,56 @@ HOTKEY_ACTIONS = {
 }
 
 
+_TRUE_STRINGS = {"true", "1", "yes"}
+_FALSE_STRINGS = {"false", "0", "no", ""}
+
+
+def _to_bool(key, value):
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        if value in (0, 1):
+            return bool(value)
+    elif isinstance(value, str):
+        text = value.strip().lower()
+        if text in _TRUE_STRINGS:
+            return True
+        if text in _FALSE_STRINGS:
+            return False
+    raise ValueError(f"Setting {key!r} expects a boolean, got {value!r}")
+
+
+def _to_number(key, kind, value):
+    # bool is an int subclass; True/False for a numeric setting is a bug,
+    # not a value we should quietly turn into 1/0.
+    if isinstance(value, bool):
+        raise ValueError(f"Setting {key!r} expects {kind.__name__}, got {value!r}")
+    try:
+        if kind is int and not isinstance(value, int):
+            number = float(value)
+            if not number.is_integer():
+                raise ValueError("not a whole number")
+            return int(number)
+        return kind(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(
+            f"Setting {key!r} expects {kind.__name__}, got {value!r}") from exc
+
+
+def coerce(key, value):
+    """Convert ``value`` to the type of ``DEFAULTS[key]`` or raise ValueError.
+
+    A plain ``bool(value)`` cast would turn the string "false" (as stored by
+    QSettings/the registry) into True, so booleans are parsed explicitly.
+    """
+    kind = type(DEFAULTS[key])
+    if kind is bool:
+        return _to_bool(key, value)
+    if kind in (int, float):
+        return _to_number(key, kind, value)
+    return kind(value)
+
+
 class Settings(QObject):
     """Typed key/value store with change notifications and auto-save."""
 
@@ -105,7 +155,7 @@ class Settings(QObject):
     def set(self, key, value):
         if key not in DEFAULTS:
             raise KeyError(key)
-        value = type(DEFAULTS[key])(value)
+        value = coerce(key, value)
         if self._values.get(key) == value:
             return
         self._values[key] = value
