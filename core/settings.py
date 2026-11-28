@@ -49,6 +49,7 @@ DEFAULTS = {
     "esc_hides": True,
     "start_hidden": False,
     "start_active": False,
+    "autostart": False,
     "notifications": True,
     # --- Global hotkeys (Qt portable text, "" = disabled) ----------------
     "hotkey_toggle": "Ctrl+Alt+S",
