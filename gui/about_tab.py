@@ -5,9 +5,8 @@ from PyQt6.QtGui import QDesktopServices, QFont
 import platform
 import json
 import urllib.request
-import os
-import sys
 from core import REPO, VERSION
+from core.resources import resource_path
 
 def version_tuple(text):
     """'v1.2.10' -> (1, 2, 10). Non-numeric parts are ignored."""
@@ -25,7 +24,8 @@ class UpdateChecker(QThread):
     def run(self):
         try:
             url = f"https://api.github.com/repos/{REPO}/releases/latest"
-            with urllib.request.urlopen(url, timeout=5) as response:
+            request = urllib.request.Request(url, headers={"User-Agent": "WASP/" + VERSION})
+            with urllib.request.urlopen(request, timeout=5) as response:
                 if response.status == 200:
                     data = json.loads(response.read().decode())
                     self.finished.emit({"success": True, "data": data})
@@ -114,14 +114,8 @@ class AboutTab(QWidget):
             }
         """)
         try:
-            # Check for PyInstaller temporary directory (sys._MEIPASS)
-            if hasattr(sys, '_MEIPASS'):
-                base_path = sys._MEIPASS
-            else:
-                base_path = os.path.dirname(os.path.dirname(__file__))
-
-            license_path = os.path.join(base_path, "LICENSE")
-            if os.path.exists(license_path):
+            license_path = resource_path("LICENSE")
+            if license_path:
                 with open(license_path, "r", encoding="utf-8") as f:
                     self.license_text.setText(f.read())
             else:
