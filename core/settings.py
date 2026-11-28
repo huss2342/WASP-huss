@@ -48,6 +48,7 @@ DEFAULTS = {
     "on_user_input": "pause",        # "pause" | "stop" | "ignore"
     "resume_after": 30,              # seconds of inactivity before resuming
     "start_delay": 3,                # seconds before activity begins
+    "log_to_file": True,             # append status lines to wasp.log
     "close_action": "quit",          # "quit" | "tray"
     "esc_hides": True,
     "start_hidden": False,

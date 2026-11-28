@@ -521,6 +521,15 @@ class MainWindow(QMainWindow):
         self.status_display.append(f"[{timestamp}] {message}")
         if os.environ.get("WASP_DEBUG"):
             print(f"[{timestamp}] {message}", flush=True)
+        if self.settings["log_to_file"]:
+            file_log = getattr(self, "_file_log", None)
+            if file_log is None:
+                from core.logfile import FileLog, default_path
+                # Keep the log beside whatever settings store is in use
+                # (tests pass a temp INI, so they never touch the real log).
+                store = getattr(self.settings, "_store", None)
+                file_log = self._file_log = FileLog(default_path(store))
+            file_log.write(message)
         bar = self.status_display.verticalScrollBar()
         bar.setValue(bar.maximum())
 
@@ -587,3 +596,6 @@ class MainWindow(QMainWindow):
         if self.instance is not None:
             self.instance.close()
         self.tray.hide()
+        file_log = getattr(self, "_file_log", None)
+        if file_log is not None:
+            file_log.close()
