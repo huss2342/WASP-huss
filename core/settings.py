@@ -59,6 +59,7 @@ DEFAULTS = {
     "hotkey_toggle": "Ctrl+Alt+S",
     "hotkey_panic": "F9",
     "hotkey_window": "Ctrl+Alt+H",
+    "hotkey_pause": "Ctrl+Alt+P",
     "hotkey_quit": "Ctrl+Alt+Q",
 }
 
@@ -66,6 +67,7 @@ HOTKEY_ACTIONS = {
     "hotkey_toggle": "Start / Stop",
     "hotkey_panic": "Panic stop (stop everything)",
     "hotkey_window": "Show / Hide window",
+    "hotkey_pause": "Pause / Resume",
     "hotkey_quit": "Quit WASP completely",
 }
 

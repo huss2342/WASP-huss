@@ -235,3 +235,29 @@ def test_notify_respects_setting(tray, settings):
     settings.set("notifications", False)
     tray.notify("Title", "Again")
     assert len(FakeTrayIcon.messages) == 1
+
+
+# ---------------------------------------------------------------- pause / resume
+@pytest.mark.parametrize("state,visible", [(RUNNING, True), (PAUSED, True),
+                                           (STARTING, False), (STOPPED, False)])
+def test_pause_action_visible_only_while_armed(tray, state, visible):
+    tray.set_state(state, "WASP")
+    assert tray.pause_action.isVisible() is visible
+    assert tray.pause_action.text() == "Pause"
+
+
+def test_pause_action_offers_resume_when_user_paused(tray):
+    tray.set_state(PAUSED, "WASP", user_paused=True, pause_hint="Ctrl+Alt+P")
+    assert tray.pause_action.text() == "Resume\tCtrl+Alt+P"
+    assert tray.status_action.text() == f"Status: {tray_mod.USER_PAUSED_LABEL}"
+    assert tray.toggle_action.text() == "Stop"  # Stop is still offered
+    tray.set_state(RUNNING, "WASP", pause_hint="Ctrl+Alt+P")
+    assert tray.pause_action.text() == "Pause\tCtrl+Alt+P"
+    assert tray.status_action.text() == f"Status: {STATE_LABELS[RUNNING]}"
+
+
+def test_pause_action_emits_toggle_pause(tray):
+    got = []
+    tray.toggle_pause.connect(lambda: got.append("pause"))
+    tray.pause_action.trigger()
+    assert got == ["pause"]

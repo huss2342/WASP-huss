@@ -10,6 +10,9 @@ Why one thread?
     second, and changed settings take effect immediately).
   * All waits use a threading.Event, so a stop request interrupts sleeps and
     movements within a few milliseconds and the thread can be joined cleanly.
+  * Pause / Resume (user-requested) keeps the thread alive and armed but
+    performs no activity until resumed; it wins over the automatic
+    pause-on-user-input and Stop still ends everything at once.
 """
 
 import math
@@ -66,6 +69,9 @@ class ActivityEngine(QThread):
         self._seen_version = -1
         self._active = dict(config)
         self._stop_evt = threading.Event()
+        # Set by stop/pause/resume requests to cut short the worker's sleeps.
+        self._wake_evt = threading.Event()
+        self._user_pause = threading.Event()
         self._state = STOPPED
         self._next = {}
         self._expected = deque(maxlen=4)
@@ -90,6 +96,11 @@ class ActivityEngine(QThread):
     def is_active(self):
         return self.isRunning()
 
+    @property
+    def user_paused(self):
+        """True while the user has paused activity (engine stays armed)."""
+        return self._user_pause.is_set()
+
     def update_config(self, config):
         self._cfg = dict(config)
         self._cfg_version += 1
@@ -98,6 +109,8 @@ class ActivityEngine(QThread):
         if self.isRunning():
             return False
         self._stop_evt.clear()
+        self._user_pause.clear()
+        self._wake_evt.clear()
         self._seen_version = -1
         # Report "starting" right away: the worker may need a moment (e.g. to
         # import pyautogui), and until then the UI would still offer "Start",
@@ -110,9 +123,32 @@ class ActivityEngine(QThread):
     def stop_engine(self, timeout_ms=3000):
         """Request a stop and wait for the thread to finish."""
         self._stop_evt.set()
+        self._wake_evt.set()
         if self.isRunning() and QThread.currentThread() is not self:
             return self.wait(timeout_ms)
         return True
+
+    def pause(self):
+        """Stop all activity right away but keep the engine armed.
+        Returns True if the engine was paused by this call."""
+        if (not self.isRunning() or self._stopping() or self._user_pause.is_set()
+                or self._state not in (RUNNING, PAUSED)):
+            return False
+        self._user_pause.set()
+        self._wake_evt.set()
+        return True
+
+    def resume(self):
+        """Undo pause(). Returns True if the engine was resumed by this call."""
+        if not self._user_pause.is_set():
+            return False
+        self._user_pause.clear()
+        self._wake_evt.set()
+        return True
+
+    def toggle_pause(self):
+        """Pause if running, resume if paused. Returns True if anything changed."""
+        return self.resume() if self._user_pause.is_set() else self.pause()
 
     def note_user_input(self):
         """Called (from any thread) whenever the user presses a key."""
@@ -129,11 +165,22 @@ class ActivityEngine(QThread):
         except Exception as exc:  # never die silently
             self.status.emit(f"Error: {exc}")
         finally:
+            self._user_pause.clear()
             self.countdown.emit("")
             self._set_state(STOPPED)
 
     def _stopping(self):
         return self._stop_evt.is_set()
+
+    def _halted(self):
+        """True when no activity may happen: stop requested or user-paused."""
+        return self._stop_evt.is_set() or self._user_pause.is_set()
+
+    def _wait(self, timeout):
+        """Sleep up to `timeout`, waking early on stop / pause / resume.
+        Callers re-check the flags afterwards (they are set before the event)."""
+        if self._wake_evt.wait(timeout):
+            self._wake_evt.clear()
 
     def _set_state(self, state):
         if state != self._state:
@@ -156,6 +203,10 @@ class ActivityEngine(QThread):
 
         while not self._stopping():
             self._apply_config_changes()
+            if self._user_pause.is_set():
+                if not self._hold_user_pause():
+                    break
+                continue
             if self._user_took_over():
                 if not self._handle_user_takeover():
                     break
@@ -258,6 +309,26 @@ class ActivityEngine(QThread):
         return ", ".join(parts) if parts else "nothing enabled"
 
     # ------------------------------------------------------------------
+    # Pause / resume requested by the user
+    # ------------------------------------------------------------------
+    def _hold_user_pause(self):
+        """Do nothing until resumed. Returns True to keep running, False to stop."""
+        self._set_state(PAUSED)
+        self.countdown.emit("")  # drop any auto-pause countdown
+        self.status.emit("Paused - activity on hold")
+        while not self._stopping():
+            self._apply_config_changes()
+            if not self._user_pause.is_set():
+                break
+            self._wait(0.25)
+        if self._stopping():
+            return False
+        # Fresh deadlines, grace period and cursor baseline; counters are kept.
+        self._begin_running()
+        self.status.emit("Resumed")
+        return True
+
+    # ------------------------------------------------------------------
     # User take-over detection
     # ------------------------------------------------------------------
     def _position(self):
@@ -299,6 +370,8 @@ class ActivityEngine(QThread):
                 return False
             if mode == "ignore":
                 break
+            if self._user_pause.is_set():
+                return True  # the user's own pause wins; main loop holds it
             pos = self._position()
             if math.hypot(pos[0] - last_pos[0], pos[1] - last_pos[1]) > 2 \
                     or self._user_input_at > idle_since:
@@ -311,7 +384,7 @@ class ActivityEngine(QThread):
             if secs != shown:
                 shown = secs
                 self.countdown.emit(f"Paused - resumes after {secs}s without input")
-            self._stop_evt.wait(0.25)
+            self._wait(0.25)
 
         if self._stopping():
             return False
@@ -323,13 +396,15 @@ class ActivityEngine(QThread):
     # Activities
     # ------------------------------------------------------------------
     def _due(self, name):
+        if self._user_pause.is_set():
+            return False
         return self._active.get(f"{name}_enabled") and time.monotonic() >= self._next.get(name, 0)
 
     def _do_due_work(self):
         # Each _do_X schedules its own next deadline; this only dispatches.
         if self._due("switch"):
             self._do_switch()
-        if self._stopping():
+        if self._halted():
             return
         if self._due("keyboard"):
             self._do_key()
@@ -346,7 +421,7 @@ class ActivityEngine(QThread):
         now = time.monotonic()
         wait = min((self._next.get(n, now) for n in names), default=now + 0.1) - now
         # Wake up at least every 100 ms to notice the user touching the mouse
-        self._stop_evt.wait(min(max(wait, 0.005), 0.1))
+        self._wait(min(max(wait, 0.005), 0.1))
 
     def _do_click(self):
         self.mouse.human_click()
@@ -396,7 +471,7 @@ class ActivityEngine(QThread):
         duration = 0.5 / max(0.1, float(self._active.get("move_speed", 1.0)))
 
         def on_step():
-            if self._stopping():
+            if self._halted():
                 return False
             current = self._position()
             if self._active.get("on_user_input", "pause") != "ignore" and (

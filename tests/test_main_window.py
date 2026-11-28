@@ -159,3 +159,21 @@ def test_exclude_add_from_list_and_remove(win, monkeypatch):
 def test_exclude_list_reflects_external_setting(win):
     win.settings.set("switch_exclude_titles", "A|B")
     assert _listed(win) == ["A", "B"]
+def test_pause_shortcut_in_header_and_dispatch(win, monkeypatch):
+    assert "Pause/Resume" in win.hotkey_hint.text()
+    assert native_hotkey_text(DEFAULTS["hotkey_pause"]) in win.hotkey_hint.text()
+    calls = []
+    monkeypatch.setattr(win, "pause_toggle", lambda source="button": calls.append(source))
+    win.on_hotkey("hotkey_pause")
+    assert calls == ["hotkey"]
+
+
+def test_pause_when_not_running_does_nothing(win):
+    win.pause_toggle(source="hotkey")
+    assert not win.engine.user_paused
+    assert "Nothing to pause" in win.status_display.toPlainText()
+
+
+def test_disabling_the_pause_shortcut_removes_hint(win):
+    win.settings.set("hotkey_pause", "")
+    assert "Pause/Resume" not in win.hotkey_hint.text()

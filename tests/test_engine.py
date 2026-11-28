@@ -185,3 +185,138 @@ def test_config_syncs_switcher_exclude_list(app):
     eng._apply_config_changes()
     assert eng.switcher.exclude_config == set()
     assert eng.switcher.exclude_titles == {"WASP"}
+# ---------------------------------------------------------------- pause / resume
+
+def _wait_for(pred, timeout=2.0):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if pred():
+            return True
+        time.sleep(0.01)
+    return pred()
+
+
+def test_pause_is_rejected_when_not_running(app, fake):
+    eng = make_engine()
+    assert eng.pause() is False
+    assert eng.toggle_pause() is False
+    assert eng.resume() is False
+    assert not eng.user_paused
+
+
+def test_pause_stops_activity_promptly(app, fake):
+    eng = make_engine(click_fixed=1, move_speed=0.1, scroll_enabled=False)
+    eng.start_engine()
+    assert _wait_for(lambda: eng.state == RUNNING)
+    time.sleep(0.3)
+    t = time.monotonic()
+    assert eng.pause()
+    assert _wait_for(lambda: eng.state == PAUSED, 0.5)
+    assert time.monotonic() - t < 0.2
+    assert eng.user_paused and eng.isRunning()
+    # Nothing moves or clicks while paused, even past the click deadline
+    pos, downs = fake.pos, len(fake.downs)
+    time.sleep(1.5)
+    assert fake.pos == pos
+    assert len(fake.downs) == downs
+    eng.stop_engine()
+
+
+def test_pause_twice_is_noop_and_toggle_resumes(app, fake):
+    eng = make_engine(move_enabled=False, scroll_enabled=False, click_fixed=60)
+    eng.start_engine()
+    assert _wait_for(lambda: eng.state == RUNNING)
+    assert eng.toggle_pause() is True
+    assert eng.pause() is False
+    assert _wait_for(lambda: eng.state == PAUSED)
+    assert eng.toggle_pause() is True
+    assert not eng.user_paused
+    assert _wait_for(lambda: eng.state == RUNNING, 0.2)
+    eng.stop_engine()
+
+
+def test_resume_restarts_activity_without_resetting_counters(app, fake):
+    eng = make_engine(click_fixed=1, move_enabled=False, scroll_enabled=False)
+    eng.start_engine()
+    time.sleep(1.3)
+    assert eng.clicks == 1
+    eng.pause()
+    time.sleep(1.2)  # the old click deadline passes while paused
+    assert eng.clicks == 1
+    t = time.monotonic()
+    assert eng.resume()
+    assert _wait_for(lambda: eng.state == RUNNING, 0.2)
+    assert time.monotonic() - t < 0.1
+    # Deadlines are fresh after resume: no burst of overdue clicks
+    time.sleep(0.5)
+    assert eng.clicks == 1
+    time.sleep(0.8)
+    assert eng.clicks == 2
+    assert len(fake.downs) == 2
+    eng.stop_engine()
+
+
+def test_config_applies_while_paused(app, fake):
+    eng = make_engine(click_fixed=60, move_enabled=False, scroll_enabled=False)
+    eng.start_engine()
+    assert _wait_for(lambda: eng.state == RUNNING)
+    eng.pause()
+    assert _wait_for(lambda: eng.state == PAUSED)
+    cfg = dict(eng._cfg)
+    cfg["click_fixed"] = 1
+    cfg["switch_ignore_system"] = False
+    eng.update_config(cfg)
+    time.sleep(0.4)
+    assert eng._active["click_fixed"] == 1
+    assert eng.switcher.ignore_system_windows is False
+    assert fake.downs == []
+    eng.resume()
+    time.sleep(1.3)  # the new 1 s interval is used right after resuming
+    eng.stop_engine()
+    assert len(fake.downs) == 1
+
+
+def test_stop_while_paused_is_fast(app, fake):
+    eng = make_engine(move_speed=0.1)
+    eng.start_engine()
+    assert _wait_for(lambda: eng.state == RUNNING)
+    eng.pause()
+    assert _wait_for(lambda: eng.state == PAUSED)
+    time.sleep(0.1)
+    t = time.monotonic()
+    assert eng.stop_engine(2000)
+    assert time.monotonic() - t < 0.1
+    assert eng.state == STOPPED
+    assert not eng.user_paused
+    assert not eng.isRunning()
+
+
+def test_restart_after_paused_stop_is_not_paused(app, fake):
+    eng = make_engine(click_fixed=1, move_enabled=False, scroll_enabled=False)
+    eng.start_engine()
+    assert _wait_for(lambda: eng.state == RUNNING)
+    eng.pause()
+    eng.stop_engine()
+    run_for(eng, 1.3)
+    assert len(fake.downs) == 1
+
+
+def test_user_pause_wins_over_auto_pause(app, fake):
+    eng = make_engine(on_user_input="pause", resume_after=1, move_enabled=False,
+                      scroll_enabled=False, click_fixed=60)
+    eng.start_engine()
+    assert _wait_for(lambda: eng.state == RUNNING)
+    fake.pos = (10, 10)  # the "user" grabs the mouse -> auto-pause
+    assert _wait_for(lambda: eng.state == PAUSED)
+    assert eng.pause()  # pausing from auto-pause is allowed
+    time.sleep(1.6)  # idle longer than resume_after: must NOT auto-resume
+    assert eng.state == PAUSED and eng.user_paused
+    eng.resume()
+    assert _wait_for(lambda: eng.state == RUNNING, 0.2)
+    # Auto-pause still works after the user resumed
+    time.sleep(1.1)  # past the input grace period
+    fake.pos = (300, 300)
+    assert _wait_for(lambda: eng.state == PAUSED, 0.5)
+    assert not eng.user_paused
+    assert _wait_for(lambda: eng.state == RUNNING, 2.0)
+    eng.stop_engine()
