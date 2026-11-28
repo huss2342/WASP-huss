@@ -37,3 +37,43 @@ def test_settings_roundtrip(app, tmp_path):
 
     again.reset()
     assert again.snapshot() == DEFAULTS
+
+
+def test_update_checker_sends_user_agent(monkeypatch):
+    import io
+    import json
+    import urllib.request
+
+    from core import VERSION
+    from gui.about_tab import UpdateChecker
+
+    seen = {}
+
+    class FakeResponse(io.BytesIO):
+        status = 200
+
+    def fake_urlopen(request, timeout=None):
+        seen["ua"] = request.get_header("User-agent")
+        seen["url"] = request.full_url
+        return FakeResponse(json.dumps({"tag_name": "v0.0.1"}).encode())
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    checker = UpdateChecker()
+    results = []
+    checker.finished.connect(results.append)
+    checker.run()  # synchronous, no thread
+    assert seen["ua"] == "WASP/" + VERSION
+    assert seen["url"].endswith("/releases/latest")
+    assert results == [{"success": True, "data": {"tag_name": "v0.0.1"}}]
+
+
+def test_about_tab_loads_license(app):
+    from core.resources import resource_path
+    from gui.about_tab import AboutTab
+
+    tab = AboutTab()
+    text = tab.license_text.toPlainText()
+    if resource_path("LICENSE"):
+        assert text and "not found" not in text and not text.startswith("Error")
+    else:
+        assert text == "License file not found."
