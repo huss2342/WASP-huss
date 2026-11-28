@@ -1,5 +1,6 @@
 """Window-level behaviour: shortcuts, close/quit, hide/show, start/stop."""
 import os
+import sys
 
 import pytest
 from PyQt6.QtCore import QSettings
@@ -8,6 +9,10 @@ import core.engine as engine_mod
 from core.hotkeys import HotkeyManager
 from core.settings import DEFAULTS, Settings
 from gui.main_window import MainWindow
+from gui.widgets import native_hotkey_text
+
+# On macOS Qt renders "Ctrl" as the Command key and the parser follows suit.
+TOGGLE_MOD = "cmd" if sys.platform == "darwin" else "ctrl"
 
 
 @pytest.fixture
@@ -33,14 +38,14 @@ def record(win, key, text):
 
 def test_defaults_shown_in_header(win):
     assert "Start/Stop" in win.hotkey_hint.text() and "F9" in win.hotkey_hint.text()
-    assert "Ctrl+Alt+S" in win.toggle_button.text()
+    assert native_hotkey_text(DEFAULTS["hotkey_toggle"]) in win.toggle_button.text()
 
 
 def test_rebinding_a_shortcut_updates_everything(win):
     record(win, "hotkey_toggle", "Ctrl+Alt+K")
     assert win.settings["hotkey_toggle"] == "Ctrl+Alt+K"
-    assert win.hotkeys._bindings["hotkey_toggle"] == (frozenset({"ctrl", "alt"}), "k")
-    assert "Ctrl+Alt+K" in win.toggle_button.text()
+    assert win.hotkeys._bindings["hotkey_toggle"] == (frozenset({TOGGLE_MOD, "alt"}), "k")
+    assert native_hotkey_text("Ctrl+Alt+K") in win.toggle_button.text()
 
 
 def test_unsafe_shortcut_is_rejected_and_reverted(win):
