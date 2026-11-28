@@ -220,6 +220,7 @@ class MainWindow(QMainWindow):
         self.hotkeys.status.connect(self.update_status)
 
         self.tray.toggle_activity.connect(self.toggle_activity)
+        self.tray.toggle_pause.connect(self.pause_toggle)
         self.tray.toggle_window.connect(self.toggle_window)
         self.tray.quit_requested.connect(self.quit_app)
 
@@ -246,13 +247,14 @@ class MainWindow(QMainWindow):
         s = self.settings
         self.hotkeys.set_hotkeys({k: s[k] for k in HOTKEY_KEYS})
         parts = [f"{native_hotkey_text(s[key])}: {label}" for key, label in (
-            ("hotkey_toggle", "Start/Stop"), ("hotkey_panic", "Panic stop"),
-            ("hotkey_window", "Show/Hide")) if s[key]]
+            ("hotkey_toggle", "Start/Stop"), ("hotkey_pause", "Pause/Resume"),
+            ("hotkey_panic", "Panic stop"), ("hotkey_window", "Show/Hide")) if s[key]]
         if s["esc_hides"]:
             parts.append("Esc: Hide")
         self.hotkey_hint.setText("  |  ".join(parts))
         self.toggle_button.setToolTip("Start / Stop")
         self._refresh_toggle_button()
+        self._refresh_tray()
         for shortcut, key in self._fallback_shortcuts:
             shortcut.setKey(QKeySequence.fromString(s[key], QKeySequence.SequenceFormat.PortableText))
 
@@ -277,6 +279,7 @@ class MainWindow(QMainWindow):
             return
         handlers = {
             "hotkey_toggle": self.toggle_activity,
+            "hotkey_pause": self.pause_toggle,
             "hotkey_panic": self.panic_stop,
             "hotkey_window": self.hide_window,
             "hotkey_quit": self.quit_app,
@@ -301,6 +304,8 @@ class MainWindow(QMainWindow):
     def on_hotkey(self, action):
         if action == "hotkey_toggle":
             self.toggle_activity(source="hotkey")
+        elif action == "hotkey_pause":
+            self.pause_toggle(source="hotkey")
         elif action == "hotkey_panic":
             self.panic_stop()
         elif action == "hotkey_window":
@@ -343,6 +348,24 @@ class MainWindow(QMainWindow):
         else:
             self.start_activity(source)
 
+    def pause_toggle(self, source="button"):
+        """Pause activity (engine stays armed) or resume it."""
+        if isinstance(source, bool):  # QAction.triggered may pass a bool
+            source = "button"
+        if not self.engine.isRunning() or self.engine.state not in (RUNNING, PAUSED):
+            self.update_status("Nothing to pause - activity is not running")
+            return
+        if not self.engine.toggle_pause():
+            return
+        paused = self.engine.user_paused
+        # The engine thread reports the state change shortly; show it now.
+        self.on_engine_state(PAUSED if paused else RUNNING)
+        if source == "hotkey" and not self.isVisible():
+            if paused:
+                self.tray.notify("WASP paused", "Activity on hold.", 1500)
+            else:
+                self.tray.notify("WASP resumed", "Activity is running.", 1500)
+
     def panic_stop(self):
         """Stop everything immediately (mouse, clicks, keys, window switching)."""
         was_running = self.engine.isRunning()
@@ -357,6 +380,10 @@ class MainWindow(QMainWindow):
             text, color = "● Running", "#2ecc71"
         elif state == STARTING:
             text, color = "● Starting...", "#3daee9"
+        elif state == PAUSED and self.engine.user_paused:
+            hint = native_hotkey_text(self.settings["hotkey_pause"]) if self.settings["hotkey_pause"] else ""
+            text = "● Paused - on hold" + (f" (press {hint} to resume)" if hint else "")
+            color = "#f39c12"
         elif state == PAUSED:
             text, color = "● Paused - you are using the computer", "#f39c12"
         else:
@@ -365,8 +392,14 @@ class MainWindow(QMainWindow):
         self.state_label.setStyleSheet(f"font-size: 10pt; font-weight: bold; color: {color};")
         self._refresh_toggle_button()
         self.setWindowIcon(status_icon(state))
-        self.tray.set_state(state, self.windowTitle(),
-                            native_hotkey_text(self.settings["hotkey_toggle"]))
+        self._refresh_tray(state)
+
+    def _refresh_tray(self, state=None):
+        s = self.settings
+        self.tray.set_state(state or self.engine.state, self.windowTitle(),
+                            native_hotkey_text(s["hotkey_toggle"]),
+                            user_paused=self.engine.user_paused,
+                            pause_hint=native_hotkey_text(s["hotkey_pause"]) if s["hotkey_pause"] else "")
 
     def _refresh_toggle_button(self):
         running = self.engine.isRunning() and self.engine.state != STOPPED

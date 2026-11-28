@@ -157,6 +157,7 @@ These work system-wide, even when the window is hidden. Change them on the **⚙
 | Shortcut | Action |
 |---|---|
 | **Ctrl+Alt+S** | Start / Stop |
+| **Ctrl+Alt+P** | Pause / Resume - activity stops at once but WASP stays armed (also in the tray menu) |
 | **F9** | Panic stop - stops *everything* immediately |
 | **Ctrl+Alt+H** | Show / Hide the window |
 | **Ctrl+Alt+Q** | Quit WASP completely |

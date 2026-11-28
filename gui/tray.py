@@ -19,6 +19,8 @@ STATE_LABELS = {
     PAUSED: "Paused (you are active)",
     STOPPED: "Stopped",
 }
+# Shown instead of STATE_LABELS[PAUSED] when the user paused on purpose.
+USER_PAUSED_LABEL = "Paused (on hold)"
 
 # (label, settings key) for the quick toggles in the tray menu
 ACTIVITY_TOGGLES = [
@@ -66,6 +68,7 @@ def status_icon(state, size=64):
 
 class TrayController(QObject):
     toggle_activity = pyqtSignal()
+    toggle_pause = pyqtSignal()
     toggle_window = pyqtSignal()
     quit_requested = pyqtSignal()
 
@@ -89,6 +92,12 @@ class TrayController(QObject):
         self.toggle_action = QAction("Start", menu)
         self.toggle_action.triggered.connect(self.toggle_activity.emit)
         menu.addAction(self.toggle_action)
+
+        # Pause / Resume: only meaningful while the engine is armed.
+        self.pause_action = QAction("Pause", menu)
+        self.pause_action.triggered.connect(self.toggle_pause.emit)
+        self.pause_action.setVisible(False)
+        menu.addAction(self.pause_action)
 
         activities = menu.addMenu("Activities")
         self.activity_actions = {}
@@ -128,16 +137,22 @@ class TrayController(QObject):
         elif reason == QSystemTrayIcon.ActivationReason.MiddleClick:
             self.toggle_activity.emit()
 
-    def set_state(self, state, title, toggle_hint=""):
+    def set_state(self, state, title, toggle_hint="", user_paused=False, pause_hint=""):
         self._state = state
         if not self.tray:
             return
         self.tray.setIcon(status_icon(state))
-        label = STATE_LABELS.get(state, state)
+        if user_paused and state == PAUSED:
+            label = USER_PAUSED_LABEL
+        else:
+            label = STATE_LABELS.get(state, state)
         self.tray.setToolTip(f"{title} - {label}")
         self.status_action.setText(f"Status: {label}")
         verb = "Start" if state == STOPPED else "Stop"
         self.toggle_action.setText(f"{verb}\t{toggle_hint}" if toggle_hint else verb)
+        pause_verb = "Resume" if user_paused else "Pause"
+        self.pause_action.setText(f"{pause_verb}\t{pause_hint}" if pause_hint else pause_verb)
+        self.pause_action.setVisible(state in (RUNNING, PAUSED))
 
     def set_window_visible(self, visible):
         if self.tray:
