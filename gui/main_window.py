@@ -1,7 +1,7 @@
 import os
 import random
 
-from PyQt6.QtCore import Qt, QTime, QTimer
+from PyQt6.QtCore import QSettings, Qt, QTime, QTimer
 from PyQt6.QtGui import QFont, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel,
                              QMainWindow, QMessageBox, QPushButton,
@@ -37,6 +37,27 @@ SLOGANS = [
     "Restoring Balance in the Age of Surveillance",
     "Your Well-Being Over Their Metrics",
 ]
+
+STATS_KEYS = ("clicks", "keys", "switches", "active_seconds")
+STATS_SAVE_EVERY = 60  # seconds between periodic counter saves
+
+
+def _open_stats_store():
+    """Store for the lifetime activity counters (``stats/`` keys).
+
+    Fixed names on purpose: main.py randomises the Qt application and
+    organisation names for stealth (see core/settings.py), which would
+    otherwise move the counters to a new place on every launch.
+    """
+    return QSettings("WASP", "WASP")
+
+
+def _read_count(store, key):
+    try:
+        return max(0, int(store.value(key, 0) or 0))
+    except (TypeError, ValueError):
+        return 0
+
 
 class MainWindow(QMainWindow):
     """Main application window."""
@@ -87,6 +108,15 @@ class MainWindow(QMainWindow):
         app = QApplication.instance()
         if app is not None:
             app.aboutToQuit.connect(self.shutdown)
+
+        # Lifetime activity counters: the engine counts from 0 every launch,
+        # the footer shows the persisted baseline plus the engine's count.
+        self._stats = _open_stats_store()
+        self._stats_base = {k: _read_count(self._stats, f"stats/{k}") for k in STATS_KEYS}
+        self._active_seconds = self._stats_base["active_seconds"]
+        self._stats_saved = dict(self._stats_base)
+        self._ticks_since_save = 0
+        self._refresh_counters()
 
     # ==================================================================
     # UI construction
@@ -207,8 +237,10 @@ class MainWindow(QMainWindow):
         e.state_changed.connect(self.on_engine_state)
         e.status.connect(self.update_status)
         e.countdown.connect(self._on_countdown)
-        e.clicked.connect(lambda n: self.click_counter.setText(f"Clicks: {n}"))
-        e.key_pressed.connect(lambda n: self.key_counter.setText(f"Keys: {n}"))
+        e.clicked.connect(lambda n: self.click_counter.setText(
+            f"Clicks: {self._stats_base['clicks'] + n}"))
+        e.key_pressed.connect(lambda n: self.key_counter.setText(
+            f"Keys: {self._stats_base['keys'] + n}"))
         e.window_switched.connect(self.update_window_switch)
 
         self.scheduler.start_triggered.connect(lambda: self.start_activity(source="scheduler"))
@@ -389,6 +421,36 @@ class MainWindow(QMainWindow):
         if self.engine.state == RUNNING:
             self._active_seconds += 1
             self.runtime_label.setText(f"Active: {format_duration(self._active_seconds)}")
+        self._ticks_since_save += 1
+        if self._ticks_since_save >= STATS_SAVE_EVERY:
+            self.save_counters()
+
+    def _counter_totals(self):
+        base = self._stats_base
+        return {
+            "clicks": base["clicks"] + self.engine.clicks,
+            "keys": base["keys"] + self.engine.keys,
+            "switches": base["switches"] + self.engine.switches,
+            "active_seconds": self._active_seconds,
+        }
+
+    def _refresh_counters(self):
+        t = self._counter_totals()
+        self.click_counter.setText(f"Clicks: {t['clicks']}")
+        self.key_counter.setText(f"Keys: {t['keys']}")
+        self.switch_counter.setText(f"Switches: {t['switches']}")
+        self.runtime_label.setText(f"Active: {format_duration(t['active_seconds'])}")
+
+    def save_counters(self):
+        """Persist the lifetime counters so they survive a restart."""
+        self._ticks_since_save = 0
+        totals = self._counter_totals()
+        if totals == self._stats_saved:
+            return  # nothing new: skip the disk/registry write
+        for key, value in totals.items():
+            self._stats.setValue(f"stats/{key}", value)
+        self._stats.sync()
+        self._stats_saved = totals
 
     # ==================================================================
     # Window visibility
@@ -464,7 +526,8 @@ class MainWindow(QMainWindow):
 
     def update_window_switch(self, title):
         self.current_window_label.setText(f"📋 {title}")
-        self.switch_counter.setText(f"Switches: {self.engine.switches}")
+        self.switch_counter.setText(
+            f"Switches: {self._stats_base['switches'] + self.engine.switches}")
 
     def _reset_all_settings(self):
         reply = QMessageBox.question(self, "Reset settings",
@@ -518,6 +581,7 @@ class MainWindow(QMainWindow):
         self.scheduler.stop()
         self.tick_timer.stop()
         self.engine.stop_engine(3000)
+        self.save_counters()
         self.hotkeys.stop()
         self.settings.save()
         if self.instance is not None:
