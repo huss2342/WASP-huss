@@ -3,6 +3,7 @@ from PyQt6.QtWidgets import (QCheckBox, QFileDialog, QGridLayout, QGroupBox,
                              QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
                              QWidget)
 
+from core import autostart
 from core.settings import HOTKEY_ACTIONS
 from gui.tabs.common import hint
 from gui.widgets import (HotkeyEdit, bind_checkbox, bind_combobox,
@@ -109,7 +110,10 @@ def create_settings_tab(win):
     wt.addWidget(bind_checkbox(QCheckBox("Start hidden in the tray"), s, "start_hidden"), 2, 0, 1, 2)
     wt.addWidget(bind_checkbox(QCheckBox("Start activity automatically when WASP opens"), s,
                                "start_active"), 3, 0, 1, 2)
-    wt.addWidget(bind_checkbox(QCheckBox("Show tray notifications"), s, "notifications"), 4, 0, 1, 2)
+    _sync_autostart(win)
+    win.autostart_check = bind_checkbox(QCheckBox("Start WASP when I log in"), s, "autostart")
+    wt.addWidget(win.autostart_check, 4, 0, 1, 2)
+    wt.addWidget(bind_checkbox(QCheckBox("Show tray notifications"), s, "notifications"), 5, 0, 1, 2)
     wt.setColumnStretch(2, 1)
     wt_group.setLayout(wt)
     layout.addWidget(wt_group)
@@ -131,3 +135,30 @@ def create_settings_tab(win):
     layout.addLayout(bottom)
     layout.addStretch()
     return tab
+
+
+def _sync_autostart(win):
+    """Mirror the real login-item state into the setting, then follow changes.
+
+    The OS entry is the source of truth (the user may have removed it by hand),
+    so it is read first; the change handler is connected only afterwards so
+    this sync never writes anything back.
+    """
+    s = win.settings
+    try:
+        s.set("autostart", autostart.is_enabled())
+    except Exception:
+        pass  # keep the saved value if the platform can't be queried
+
+    def on_changed(key, value):
+        if key != "autostart":
+            return
+        try:
+            autostart.set_enabled(value)
+        except Exception as exc:
+            win.update_status(f"Could not change start-at-login: {exc}")
+            return
+        win.update_status("WASP will start when you log in" if value
+                          else "WASP will no longer start when you log in")
+
+    s.changed.connect(on_changed)
