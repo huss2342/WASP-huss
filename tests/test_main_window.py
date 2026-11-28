@@ -116,3 +116,46 @@ def test_start_failure_returns_to_stopped_state(win):
 def test_panic_stop_is_safe_when_idle(win):
     win.panic_stop()  # must not raise or log a bogus panic message
     assert "Panic" not in win.status_display.toPlainText()
+
+
+# --- window exclude list -------------------------------------------------------
+
+def _fake_windows(win, monkeypatch, titles):
+    sw = win.engine.switcher
+    monkeypatch.setattr(sw, "availability_problem", lambda: None)
+    monkeypatch.setattr(sw, "_raw_windows", lambda: [(t, i) for i, t in enumerate(titles)])
+
+
+def _listed(win):
+    return [win.exclude_list.item(i).text() for i in range(win.exclude_list.count())]
+
+
+def test_exclude_add_current_window(win, monkeypatch):
+    from gui.tabs import windows as wtab
+    _fake_windows(win, monkeypatch, [win.windowTitle(), "Outlook", "Editor"])
+    wtab.add_current_window(win)
+    assert win.settings["switch_exclude_titles"] == "Outlook"
+    assert _listed(win) == ["Outlook"]
+    # Next "current" skips what is already excluded
+    wtab.add_current_window(win)
+    assert _listed(win) == ["Outlook", "Editor"]
+
+
+def test_exclude_add_from_list_and_remove(win, monkeypatch):
+    from gui.tabs import windows as wtab
+    _fake_windows(win, monkeypatch, ["Outlook", "Teams", "Editor", "a|b"])
+    offered = []
+    monkeypatch.setattr(wtab, "pick_windows",
+                        lambda parent, titles: offered.extend(titles) or ["Teams", "Editor", "a|b"])
+    wtab.add_from_list(win)
+    assert offered == ["Outlook", "Teams", "Editor", "a|b"]
+    assert win.settings["switch_exclude_titles"] == "Teams|Editor"
+    win.exclude_list.item(0).setSelected(True)
+    wtab.remove_selected(win)
+    assert _listed(win) == ["Editor"]
+    assert win.settings["switch_exclude_titles"] == "Editor"
+
+
+def test_exclude_list_reflects_external_setting(win):
+    win.settings.set("switch_exclude_titles", "A|B")
+    assert _listed(win) == ["A", "B"]

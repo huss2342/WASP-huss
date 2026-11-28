@@ -174,6 +174,7 @@ class WindowSwitcher:
     def __init__(self):
         self.ignore_system_windows = True
         self.exclude_titles = set()  # e.g. WASP's own window title
+        self.exclude_config = set()  # user's "never switch to" list (settings)
         self._last_title = None
 
     def availability_problem(self):
@@ -214,7 +215,7 @@ class WindowSwitcher:
     def _allowed(self, title):
         if not title or not title.strip():
             return False
-        if title in self.exclude_titles:
+        if title in self.exclude_titles or title in self.exclude_config:
             return False
         if self.ignore_system_windows and (
                 title in SYSTEM_TITLES or any(k in title for k in SYSTEM_KEYWORDS)):
