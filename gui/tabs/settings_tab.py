@@ -1,6 +1,7 @@
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (QCheckBox, QGridLayout, QGroupBox, QLabel,
-                             QPushButton, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QCheckBox, QFileDialog, QGridLayout, QGroupBox,
+                             QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
+                             QWidget)
 
 from core.settings import HOTKEY_ACTIONS
 from gui.tabs.common import hint
@@ -8,6 +9,38 @@ from gui.widgets import (HotkeyEdit, bind_checkbox, bind_combobox,
                          bind_spinbox, make_combo, spin)
 
 HOTKEY_KEYS = list(HOTKEY_ACTIONS)
+PROFILE_FILTER = "WASP settings (*.json);;All files (*)"
+
+
+def _export_settings(win):
+    path, _ = QFileDialog.getSaveFileName(
+        win, "Export settings", "wasp-settings.json", PROFILE_FILTER)
+    if not path:
+        return
+    if not path.lower().endswith(".json"):
+        path += ".json"
+    try:
+        win.settings.export_profile(path)
+    except OSError as exc:
+        win.update_status(f"Export failed: {exc}")
+        return
+    win.update_status(f"Settings exported to {path}")
+
+
+def _import_settings(win):
+    path, _ = QFileDialog.getOpenFileName(
+        win, "Import settings", "", PROFILE_FILTER)
+    if not path:
+        return
+    try:
+        applied, skipped = win.settings.import_profile(path)
+    except (OSError, ValueError) as exc:
+        win.update_status(f"Import failed: {exc}")
+        return
+    message = f"Imported {applied} setting(s) from {path}"
+    if skipped:
+        message += f"; skipped {len(skipped)} invalid: {', '.join(skipped)}"
+    win.update_status(message)
 
 
 def create_settings_tab(win):
@@ -81,9 +114,20 @@ def create_settings_tab(win):
     wt_group.setLayout(wt)
     layout.addWidget(wt_group)
 
+    bottom = QHBoxLayout()
+    bottom.addStretch()
+    export_btn = QPushButton("Export settings...")
+    export_btn.setObjectName("secondaryButton")
+    export_btn.clicked.connect(lambda: _export_settings(win))
+    bottom.addWidget(export_btn)
+    import_btn = QPushButton("Import settings...")
+    import_btn.setObjectName("secondaryButton")
+    import_btn.clicked.connect(lambda: _import_settings(win))
+    bottom.addWidget(import_btn)
     reset_all = QPushButton("Reset all settings to defaults")
     reset_all.setObjectName("secondaryButton")
     reset_all.clicked.connect(win._reset_all_settings)
-    layout.addWidget(reset_all, alignment=Qt.AlignmentFlag.AlignRight)
+    bottom.addWidget(reset_all)
+    layout.addLayout(bottom)
     layout.addStretch()
     return tab

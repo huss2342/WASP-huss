@@ -1,3 +1,4 @@
+import json
 import os
 
 import pytest
@@ -199,4 +200,86 @@ def test_reset_restores_defaults(settings):
     settings.set("click_enabled", "false")
     settings.set("move_speed", "4")
     settings.reset()
+    assert settings.snapshot() == DEFAULTS
+
+
+# --- profiles (export / import) -------------------------------------------
+
+def _write_json(path, data):
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def test_profile_export_import_roundtrip(tmp_path):
+    src = Settings(make_store(tmp_path, "src.ini"))
+    src.set("click_enabled", False)
+    src.set("click_fixed", 8)
+    src.set("move_speed", 3.5)
+    src.set("hotkey_panic", "F10")
+    profile = tmp_path / "profile.json"
+    src.export_profile(profile)
+
+    data = json.loads(profile.read_text(encoding="utf-8"))
+    assert set(data) == set(DEFAULTS)
+
+    dst = Settings(make_store(tmp_path, "dst.ini"))
+    applied, skipped = dst.import_profile(profile)
+    assert applied == len(DEFAULTS)
+    assert skipped == []
+    assert dst.snapshot() == src.snapshot()
+    assert type(dst["click_fixed"]) is int
+    assert type(dst["move_speed"]) is float
+
+
+def test_profile_import_ignores_unknown_keys(settings, tmp_path):
+    profile = _write_json(tmp_path / "p.json", {
+        "from_the_future": 42,
+        "click_fixed": 7,
+    })
+    applied, skipped = settings.import_profile(profile)
+    assert (applied, skipped) == (1, [])
+    assert settings["click_fixed"] == 7
+    assert "from_the_future" not in settings.snapshot()
+
+
+def test_profile_import_reports_bad_values(settings, tmp_path):
+    profile = _write_json(tmp_path / "p.json", {
+        "click_enabled": "maybe",
+        "move_speed": "fast",
+        "hotkey_panic": None,
+        "keyboard_key": ["a"],
+        "click_fixed": "6",
+    })
+    applied, skipped = settings.import_profile(profile)
+    assert applied == 1
+    assert sorted(skipped) == ["click_enabled", "hotkey_panic", "keyboard_key", "move_speed"]
+    assert settings["click_fixed"] == 6
+    assert settings["click_enabled"] is DEFAULTS["click_enabled"]
+    assert settings["move_speed"] == DEFAULTS["move_speed"]
+    assert settings["hotkey_panic"] == DEFAULTS["hotkey_panic"]
+
+
+def test_profile_import_emits_changed_per_key(settings, tmp_path):
+    changes = []
+    settings.changed.connect(lambda k, v: changes.append((k, v)))
+    profile = _write_json(tmp_path / "p.json", {
+        "click_enabled": "false",
+        "click_fixed": 9,
+        "move_speed": 2,
+        "scroll_enabled": True,     # unchanged -> no signal
+    })
+    settings.import_profile(profile)
+    assert changes == [
+        ("click_enabled", False),
+        ("click_fixed", 9),
+        ("move_speed", 2.0),
+    ]
+
+
+@pytest.mark.parametrize("content", ["[1, 2]", "not json", '"text"'])
+def test_profile_import_rejects_non_object(settings, tmp_path, content):
+    profile = tmp_path / "p.json"
+    profile.write_text(content, encoding="utf-8")
+    with pytest.raises(ValueError):
+        settings.import_profile(profile)
     assert settings.snapshot() == DEFAULTS

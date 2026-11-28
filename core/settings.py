@@ -5,6 +5,8 @@ the activity engine always agree with each other. Values are saved to disk
 (QSettings) so your choices survive a restart.
 """
 
+import json
+
 from PyQt6.QtCore import QObject, QSettings, QTimer, pyqtSignal
 
 DEFAULTS = {
@@ -171,3 +173,43 @@ class Settings(QObject):
         for key, value in self._values.items():
             self._store.setValue(key, value)
         self._store.sync()
+
+    # --- Profiles (export / import) ---------------------------------------
+
+    def export_profile(self, path):
+        """Write every setting to ``path`` as a JSON object ``{key: value}``."""
+        data = {key: self._values[key] for key in DEFAULTS}
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, indent=2)
+            fh.write("\n")
+
+    def import_profile(self, path):
+        """Load settings from a JSON profile written by :meth:`export_profile`.
+
+        Unknown keys are ignored (profiles from newer/older versions still
+        load). Values that fail coercion are skipped and reported instead of
+        aborting the whole import. Returns ``(applied_count, skipped_keys)``.
+        Raises OSError / ValueError if the file can't be read or isn't a JSON
+        object.
+        """
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        if not isinstance(data, dict):
+            raise ValueError("Settings profile must be a JSON object")
+        applied = 0
+        skipped = []
+        for key, value in data.items():
+            if key not in DEFAULTS:
+                continue
+            # str() would happily accept these for text settings; they are
+            # never valid profile values.
+            if value is None or isinstance(value, (list, dict)):
+                skipped.append(key)
+                continue
+            try:
+                self.set(key, value)
+            except (TypeError, ValueError):
+                skipped.append(key)
+                continue
+            applied += 1
+        return applied, skipped
