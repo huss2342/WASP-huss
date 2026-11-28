@@ -33,7 +33,12 @@ This fork focuses on **timing accuracy, control and quality of life**:
 - 🟢 **A visible tray icon** that shows the state (green = running, amber = paused, grey = stopped). Click it to show/hide the window, middle-click to start/stop.
 - 🚪 **Quitting really quits** - the X button stops everything and exits (or hides to the tray if you prefer). No more WASP secretly running in the background, no more two copies fighting over the mouse.
 - ✋ **Auto-pause** - grab the mouse or start typing and WASP gets out of your way, then resumes after you've been idle for a while.
-- 💾 **Settings are remembered** between launches.
+- ⏸️ **Pause/Resume key (Ctrl+Alt+P)** - stop all activity instantly but stay armed; resume with the same key or from the tray.
+- 💾 **Settings are remembered** between launches, and can be **exported/imported as profiles** (JSON).
+- 🚫 **Window exclude list** - the switcher never touches apps you blacklist (personal windows, boss's chat, ...).
+- 🖥️ **Multi-monitor support** - natural movement roams the whole virtual screen, including monitors left of the primary.
+- 📈 **Persistent counters** - clicks, keys, switches and active time survive restarts.
+- 🚀 **Autostart on login** (Windows / Linux / macOS) and a **rotating log file** next to the settings file.
 
 ---
 
@@ -79,13 +84,15 @@ WASP simulates natural mouse activity and clicks to keep those tracking demons t
 
 ⌨️ **Keyboard Simulation** - Optional harmless key presses (Shift, Ctrl or F15)
 
-🪟 **Window Switcher** - Randomly switch between apps
+🪟 **Window Switcher** - Randomly switch between apps, with an exclude list for windows it must never touch
+
+⏸️ **Pause/Resume (Ctrl+Alt+P)** - Freeze everything on the spot without disarming; resume just as fast
 
 ✋ **Auto-Pause** - Pauses when you use the mouse/keyboard, resumes when you walk away
 
 ⏰ **Auto-Scheduler** - Set your "productive hours" (overnight shifts and weekdays-only supported)
 
-📊 **Activity Counter** - Track clicks, key presses, switches and active time
+📊 **Activity Counter** - Track clicks, key presses, switches and active time (persisted across restarts)
 
 🎨 **Stealth Mode UI** - Dark theme, random window title, status-coloured tray icon
 
@@ -173,7 +180,7 @@ These work system-wide, even when the window is hidden. Change them on the **⚙
 
 - **Click**: show / hide the window
 - **Middle-click**: start / stop
-- **Right-click**: menu with Start/Stop, quick on/off toggles for every activity, Show/Hide, Quit
+- **Right-click**: menu with Start/Stop, Pause/Resume, quick on/off toggles for every activity, Show/Hide, Quit
 
 ### Command Line Control
 
@@ -203,7 +210,10 @@ On the **⚙️ Settings** tab choose what happens when you touch the mouse or k
 
 - **Close button (X)**: *Quits WASP completely* (default) or *Hides WASP to the tray*
 - **Start hidden in the tray** and **Start activity automatically when WASP opens**
+- **Start WASP when I log in** - registers autostart (Windows registry Run key / XDG autostart entry / macOS LaunchAgent)
 - **Delay after pressing Start** (default 3 s)
+- **Settings profiles** - *Export settings...* / *Import settings...* save or restore every option as a JSON file
+- **Activity log file** - status lines are also written to `wasp.log` next to the settings file (rotates at 512 KB, keeps 3 old copies)
 
 ### Scheduler: The "I Work Regular Hours" Feature
 
@@ -231,6 +241,7 @@ Edits apply immediately and overnight windows (e.g. 22:00 - 06:00) work. If you 
    - **Random**: a new random interval between min and max after every switch
    - **Fixed**: switch at a consistent interval
 3. WASP switches between your open applications **while it is running** - Stop / F9 stops switching too
+4. Use **Never switch to these windows** (Windows tab) to blacklist apps: *Add current window*, pick from your open windows, or remove entries again - excluded titles are never activated
 
 **Pro Tip**: Have a few work-related apps open (browser, email, documents) for maximum believability!
 
