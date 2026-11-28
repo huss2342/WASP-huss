@@ -173,3 +173,15 @@ def test_stop_during_start_delay_never_runs_activity(app, fake):
     time.sleep(0.4)
     assert eng.stop_engine(2000)
     assert fake.downs == [] and fake.keys == []
+
+
+def test_config_syncs_switcher_exclude_list(app):
+    eng = make_engine(switch_exclude_titles=" Outlook | |Teams ")
+    eng.switcher.exclude_titles.add("WASP")
+    eng._apply_config_changes()
+    assert eng.switcher.exclude_config == {"Outlook", "Teams"}
+    cfg = dict(eng._cfg, switch_exclude_titles="")
+    eng.update_config(cfg)
+    eng._apply_config_changes()
+    assert eng.switcher.exclude_config == set()
+    assert eng.switcher.exclude_titles == {"WASP"}

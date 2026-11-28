@@ -36,6 +36,7 @@ DEFAULTS = {
     "switch_min": 30,
     "switch_max": 120,
     "switch_ignore_system": True,
+    "switch_exclude_titles": "",     # "|"-separated titles never switched to
     # --- Scheduler ----------------------------------------------------
     "schedule_enabled": False,
     "schedule_start": "09:00",
@@ -63,6 +64,29 @@ HOTKEY_ACTIONS = {
     "hotkey_window": "Show / Hide window",
     "hotkey_quit": "Quit WASP completely",
 }
+
+
+TITLE_SEPARATOR = "|"
+
+
+def parse_title_list(text):
+    """Split a ``"|"``-separated title list; strip blanks, drop empties/dupes."""
+    titles = []
+    for part in str(text or "").split(TITLE_SEPARATOR):
+        part = part.strip()
+        if part and part not in titles:
+            titles.append(part)
+    return titles
+
+
+def format_title_list(titles):
+    """Inverse of :func:`parse_title_list`.
+
+    Titles containing the separator can't be stored and are skipped.
+    """
+    return TITLE_SEPARATOR.join(
+        t.strip() for t in titles
+        if t and t.strip() and TITLE_SEPARATOR not in t)
 
 
 _TRUE_STRINGS = {"true", "1", "yes"}

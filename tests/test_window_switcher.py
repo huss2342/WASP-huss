@@ -45,6 +45,35 @@ def test_exclude_titles(monkeypatch):
     assert sw.get_all_windows() == ["Editor"]
 
 
+def test_exclude_config_filters_titles(monkeypatch):
+    sw = make_switcher(monkeypatch, [("Outlook", 1), ("Editor", 2), ("Teams", 3)])
+    sw.exclude_config = {"Outlook", "Teams"}
+    assert sw.get_all_windows() == ["Editor"]
+
+
+def test_exclude_config_unions_with_exclude_titles(monkeypatch):
+    sw = make_switcher(monkeypatch, [("WASP", 1), ("Outlook", 2), ("Editor", 3)])
+    sw.exclude_titles.add("WASP")
+    sw.exclude_config = {"Outlook"}
+    assert sw.get_all_windows() == ["Editor"]
+    # Clearing the config list must not drop the manual exclusion
+    sw.exclude_config = set()
+    assert sw.get_all_windows() == ["Outlook", "Editor"]
+
+
+def test_exclude_config_is_exact_match(monkeypatch):
+    sw = make_switcher(monkeypatch, [("Outlook - Inbox", 1), ("Outlook", 2)])
+    sw.exclude_config = {"Outlook"}
+    assert sw.get_all_windows() == ["Outlook - Inbox"]
+
+
+def test_switch_never_picks_excluded(monkeypatch):
+    monkeypatch.setattr(ws, "_win_activate", lambda h: (True, None))
+    sw = make_switcher(monkeypatch, [("Outlook", 1)])
+    sw.exclude_config = {"Outlook"}
+    assert sw.switch_to_random_window() == (False, "No windows available to switch to")
+
+
 def test_system_windows_allowed_when_not_ignored(monkeypatch):
     sw = make_switcher(monkeypatch, [("Program Manager", 1), ("Editor", 2)])
     sw.ignore_system_windows = False

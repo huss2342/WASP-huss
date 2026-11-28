@@ -21,6 +21,7 @@ from collections import deque
 from PyQt6.QtCore import QThread, pyqtSignal
 
 from core.mouse_controller import MouseMover, random_target
+from core.settings import parse_title_list
 from core.timing import sample_interval
 from core.window_switcher import WindowSwitcher
 
@@ -224,6 +225,8 @@ class ActivityEngine(QThread):
         self._seen_version = version
         self._active = new
         self.switcher.ignore_system_windows = new.get("switch_ignore_system", True)
+        self.switcher.exclude_config = set(
+            parse_title_list(new.get("switch_exclude_titles", "")))
         if self._state not in (RUNNING, PAUSED):
             return
         now = time.monotonic()

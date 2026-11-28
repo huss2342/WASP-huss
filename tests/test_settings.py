@@ -3,7 +3,8 @@ import os
 import pytest
 from PyQt6.QtCore import QEventLoop, QSettings, QTimer
 
-from core.settings import DEFAULTS, Settings, coerce
+from core.settings import (DEFAULTS, Settings, coerce, format_title_list,
+                           parse_title_list)
 
 
 def make_store(tmp_path, name="wasp.ini"):
@@ -200,3 +201,36 @@ def test_reset_restores_defaults(settings):
     settings.set("move_speed", "4")
     settings.reset()
     assert settings.snapshot() == DEFAULTS
+
+
+# --- window exclude list -----------------------------------------------------
+
+def test_exclude_titles_default_empty(settings):
+    assert DEFAULTS["switch_exclude_titles"] == ""
+    assert parse_title_list(settings["switch_exclude_titles"]) == []
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ("", []),
+    (None, []),
+    ("Outlook", ["Outlook"]),
+    ("Outlook|Teams", ["Outlook", "Teams"]),
+    ("  Outlook  | |Teams|", ["Outlook", "Teams"]),
+    ("A|A|B", ["A", "B"]),
+])
+def test_parse_title_list(raw, expected):
+    assert parse_title_list(raw) == expected
+
+
+def test_format_title_list_skips_unstorable():
+    assert format_title_list(["Outlook", " ", "a|b", " Teams "]) == "Outlook|Teams"
+
+
+def test_exclude_titles_roundtrip(tmp_path):
+    titles = ["Outlook - Inbox", "Microsoft Teams", "Notes: ünïcode"]
+    s = Settings(make_store(tmp_path))
+    s.set("switch_exclude_titles", format_title_list(titles))
+    s.save()
+
+    again = Settings(make_store(tmp_path))
+    assert parse_title_list(again["switch_exclude_titles"]) == titles
