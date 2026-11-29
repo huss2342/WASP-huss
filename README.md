@@ -13,7 +13,7 @@
 
 <a href="https://www.producthunt.com/products/wasp-2?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-w-a-s-p" target="_blank" rel="noopener noreferrer"><img alt="W.A.S.P. - Undetectable Open-Source Mouse Jiggler &amp; Activity Simulator | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1249383&amp;theme=light&amp;t=1789386191215"></a>
 
-![Screenshot](https://github.com/user-attachments/assets/8e650aed-574e-4c25-ac5a-43ba76e764c6)
+![WASP main window](docs/screenshots/main-control.png)
 
 </div>
 
@@ -39,6 +39,7 @@ This fork focuses on **timing accuracy, control and quality of life**:
 - 🖥️ **Multi-monitor support** - natural movement roams the whole virtual screen, including monitors left of the primary.
 - 📈 **Persistent counters** - clicks, keys, switches and active time survive restarts.
 - 🚀 **Autostart on login** (Windows / Linux / macOS) and a **rotating log file** next to the settings file.
+- 📦 **Easy installers** - every release ships a portable Windows `.exe`, a Linux `.deb` and `.AppImage`, and a macOS `.dmg`. No Python required.
 
 ---
 
@@ -102,7 +103,22 @@ WASP simulates natural mouse activity and clicks to keep those tracking demons t
 
 ## 🚀 Quick Setup (Get Freedom in 60 Seconds)
 
-### Prerequisites
+### Option A: Pre-built app (recommended, no Python needed)
+
+Every release on the [Releases page](https://github.com/huss2342/WASP-huss/releases) ships ready-to-run packages for all three platforms, plus a `SHA256SUMS` file to verify your download. File names carry the version, e.g. `WASP-v0.1.0-windows.exe`.
+
+| Platform | Download | Install |
+|----------|----------|---------|
+| **Windows** | `WASP-…-windows.exe` | Double-click it. One portable file - nothing is installed, keep it anywhere and run it from there. |
+| **Linux (Debian/Ubuntu)** | `WASP-…-linux.deb` | `sudo apt install ./WASP-…-linux.deb`, then start WASP from your app menu or by typing `WASP`. |
+| **Linux (other distros)** | `WASP-…-linux.AppImage` | `chmod +x WASP-…-linux.AppImage` then run it. On newer Ubuntu/Debian install `libfuse2` first if it complains. |
+| **macOS** | `WASP-…-macos.dmg` | Open the disk image and drag WASP to Applications (a `.app.zip` is also provided). |
+
+> Windows SmartScreen may warn about the unsigned executable the first time: click *More info* → *Run anyway*.
+
+### Option B: Run from source
+
+#### Prerequisites
 
 - Python 3.8+ (the language of rebellion)
 - A burning desire for work-life balance
@@ -115,7 +131,7 @@ sudo apt-get install python3-tk python3-dev wmctrl
 - `python3-tk`: Required for mouse control features
 - `wmctrl`: Required for the window switcher to work
 
-### Installation
+#### Installation
 
 1. **Clone Your Freedom**
    ```bash
@@ -134,13 +150,6 @@ sudo apt-get install python3-tk python3-dev wmctrl
    ```
 
 **Boom!** You're now in control of your own time! 🎉
-
-### Alternative: standalone executable (Windows / Linux / macOS)
-Use the **pre-built executable** if you don't want to install Python or just want to get up and running quickly.
-
-1.  **Download the latest release** from the [Releases](https://github.com/huss2342/WASP-huss/releases) page.
-2.  Or check the `output` folder if you cloned the repo.
-3.  Double-click `WASP.exe` and enjoy your freedom!
 
 ---
 
@@ -242,6 +251,8 @@ Edits apply immediately and overnight windows (e.g. 22:00 - 06:00) work. If you 
    - **Fixed**: switch at a consistent interval
 3. WASP switches between your open applications **while it is running** - Stop / F9 stops switching too
 4. Use **Never switch to these windows** (Windows tab) to blacklist apps: *Add current window*, pick from your open windows, or remove entries again - excluded titles are never activated
+
+![WASP Windows tab](docs/screenshots/main-windows.png)
 
 **Pro Tip**: Have a few work-related apps open (browser, email, documents) for maximum believability!
 
