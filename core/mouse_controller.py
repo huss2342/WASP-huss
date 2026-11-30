@@ -137,7 +137,12 @@ class MouseMover:
         next_step = time.monotonic()
         for i, (px, py) in enumerate(path):
             if i == hesitate_at:
-                time.sleep(rng.uniform(0.08, 0.25))
+                remaining = rng.uniform(0.08, 0.25)
+                while remaining > 0:
+                    if on_step is not None and on_step() is False:
+                        return False
+                    time.sleep(min(0.05, remaining))
+                    remaining -= 0.05
             if on_step is not None and on_step() is False:
                 return False
             self.pg.moveTo(px, py, _pause=False)
@@ -147,6 +152,10 @@ class MouseMover:
             delay = next_step - time.monotonic()
             if delay > 0:
                 time.sleep(delay)
+            elif delay < -self.STEP_SECONDS:
+                # fell behind (hesitation, mid-move click): repace instead of
+                # firing a burst of zero-delay catch-up steps
+                next_step = time.monotonic()
         return True
 
     def human_click(self):

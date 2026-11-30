@@ -96,6 +96,11 @@ def create_settings_tab(win):
         "WASP arms itself: after the idle wait above it starts on its own, "
         "and taking over the mouse or keyboard pauses it again")
     ua.addWidget(win.auto_start_box, 3, 0, 1, 2)
+    win.env_pause_box = bind_checkbox(
+        QCheckBox("Pause while the screen is locked or a fullscreen app is in front"),
+        s, "env_pause")
+    win.env_pause_box.setToolTip("Games, meetings and presentations get the desk to themselves")
+    ua.addWidget(win.env_pause_box, 4, 0, 1, 2)
     ua.setColumnStretch(2, 1)
     ua_group.setLayout(ua)
     layout.addWidget(ua_group)

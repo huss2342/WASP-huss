@@ -23,6 +23,7 @@ from collections import deque
 
 from PyQt6.QtCore import QThread, pyqtSignal
 
+from core import environment
 from core.mouse_controller import MouseMover, random_target
 from core.settings import parse_title_list
 from core.timing import sample_interval
@@ -77,7 +78,6 @@ class ActivityEngine(QThread):
         self._expected = deque(maxlen=4)
         self._user_input_at = 0.0
         self._ignore_input_until = 0.0
-        self._last_injected_pos = None
         self._grace_until = 0.0
         self._last_switch_error = None
         self._pg = None
@@ -159,9 +159,15 @@ class ActivityEngine(QThread):
         return time.monotonic() - self._user_input_at
 
     def note_mouse_move(self, x, y):
-        """Mouse listener callback: our own injected steps are not take-over."""
-        if (int(x), int(y)) != self._last_injected_pos:
-            self.note_user_input()
+        """Mouse listener callback: our own injected steps are not take-over.
+
+        Listener events can lag a step behind, so match against the recent
+        injected positions, not just the last one.
+        """
+        pos = (int(x), int(y))
+        if self._expected and not self._mouse_moved_by_user(pos):
+            return
+        self.note_user_input()
 
     # ------------------------------------------------------------------
     # Thread body
@@ -214,6 +220,10 @@ class ActivityEngine(QThread):
                 if not self._hold_user_pause():
                     break
                 continue
+            if self._active.get("env_pause", True) and environment.pause_reason():
+                if not self._hold_environment_pause():
+                    break
+                continue
             if self._user_took_over():
                 if not self._handle_user_takeover():
                     break
@@ -222,6 +232,26 @@ class ActivityEngine(QThread):
             self._idle_until_next()
 
         self.status.emit("Activity stopped")
+
+    def _hold_environment_pause(self):
+        reason = environment.pause_reason()
+        self._set_state(PAUSED)
+        self.status.emit(f"Paused - {reason}")
+        while not self._stopping():
+            self._apply_config_changes()
+            if self._user_pause.is_set():
+                return True  # the user's own pause takes over from here
+            if not self._active.get("env_pause", True):
+                break
+            if not environment.pause_reason():
+                break
+            self._stop_evt.wait(0.5)
+        self._expected.clear()
+        self._remember_position()
+        self._grace_until = time.monotonic() + INPUT_GRACE_SECONDS
+        self._set_state(RUNNING)
+        self.status.emit("Resumed - the screen is back")
+        return True
 
     def _start_delay(self):
         delay = float(self._active.get("start_delay", 0))
@@ -433,9 +463,9 @@ class ActivityEngine(QThread):
         self._wait(min(max(wait, 0.005), 0.1))
 
     def _do_click(self):
-        self._ignore_input_until = time.monotonic() + 0.5
+        self._ignore_input_until = time.monotonic() + 0.1
         self.mouse.human_click()
-        self._ignore_input_until = time.monotonic() + 0.3
+        self._ignore_input_until = time.monotonic() + 0.15
         self._advance("click")
         self.clicks += 1
         self.clicked.emit(self.clicks)
@@ -443,9 +473,9 @@ class ActivityEngine(QThread):
         self.status.emit(f"Clicked at ({x}, {y})")
 
     def _do_scroll(self):
-        self._ignore_input_until = time.monotonic() + 0.5
+        self._ignore_input_until = time.monotonic() + 0.1
         notches = self.mouse.scroll_a_little()
-        self._ignore_input_until = time.monotonic() + 0.3
+        self._ignore_input_until = time.monotonic() + 0.15
         self._next["scroll"] = time.monotonic() + random.uniform(*SCROLL_INTERVAL)
         self.status.emit(f"Scrolled {'up' if notches > 0 else 'down'} {abs(notches)}")
 
@@ -453,11 +483,11 @@ class ActivityEngine(QThread):
         key = self._active.get("keyboard_key", "shift")
         # Our own key press is seen by the global keyboard listener - make
         # sure it is not mistaken for the user typing.
-        self._ignore_input_until = time.monotonic() + 1.0
+        self._ignore_input_until = time.monotonic() + 0.1
         try:
             self._pg.press(key, _pause=False)
         finally:
-            self._ignore_input_until = time.monotonic() + 0.75
+            self._ignore_input_until = time.monotonic() + 0.2
         self.keys += 1
         self._advance("keyboard")
         self.key_pressed.emit(self.keys)
@@ -497,7 +527,6 @@ class ActivityEngine(QThread):
             return True
 
         def on_moved(x, y):
-            self._last_injected_pos = (int(x), int(y))
             self._remember_position((int(x), int(y)))
 
         # Note: we must NOT record the cursor position after an aborted move,

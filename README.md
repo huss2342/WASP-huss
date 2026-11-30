@@ -35,6 +35,7 @@ This fork focuses on **timing accuracy, control and quality of life**:
 - ✋ **Auto-pause** - grab the mouse or start typing and WASP gets out of your way, then resumes after you've been idle for a while.
 - 🤖 **Auto-start when idle** - WASP arms itself: walk away and it starts on its own after the same idle wait; take over the mouse (move, click or scroll) and it pauses again. The wait is configurable, the behaviour can be switched off, and it respects your schedule window and an explicit Stop.
 - 🐭 **Human-like movement** - move duration scales with distance, with occasional overshoot-and-correct and mid-move hesitation instead of robotically fixed sweeps.
+- 🖥️ **Fullscreen & lock awareness** - WASP pauses itself while the screen is locked or a fullscreen app (game, meeting, presentation) is in front, and resumes when the screen is back. Can be switched off in Settings.
 - ⏸️ **Pause/Resume key (Ctrl+Alt+P)** - stop all activity instantly but stay armed; resume with the same key or from the tray.
 - 💾 **Settings are remembered** between launches, and can be **exported/imported as profiles** (JSON).
 - 🚫 **Window exclude list** - the switcher never touches apps you blacklist (personal windows, boss's chat, ...).
@@ -92,6 +93,8 @@ WASP simulates natural mouse activity and clicks to keep those tracking demons t
 ⏸️ **Pause/Resume (Ctrl+Alt+P)** - Freeze everything on the spot without disarming; resume just as fast
 
 ✋ **Auto-Pause** - Pauses when you use the mouse/keyboard, resumes when you walk away
+
+🖥️ **Screen awareness** - Pauses while the screen is locked or a fullscreen app is in front
 
 ⏰ **Auto-Scheduler** - Set your "productive hours" (overnight shifts and weekdays-only supported)
 
@@ -217,6 +220,8 @@ On the **⚙️ Settings** tab choose what happens when you touch the mouse or k
 - **Pause, and resume once I'm idle again** (default) - resume delay is configurable
 - **Stop completely**
 - **Keep going (ignore me)** - the old behaviour
+
+WASP also watches the screen itself: while the screen is locked or a fullscreen app (a game, a meeting, a presentation) covers the monitor, it pauses and resumes once the screen is back. Untick **Pause while the screen is locked or a fullscreen app is in front** to disable this.
 
 ### Window & Startup Options
 

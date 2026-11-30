@@ -371,7 +371,7 @@ class MainWindow(QMainWindow):
             self._last_activity = now
         try:
             pos = self.engine._position()
-        except Exception:
+        except (Exception, SystemExit):  # pyautogui import can sys.exit()
             pos = None
         if pos is not None:
             if self._last_pos is None:

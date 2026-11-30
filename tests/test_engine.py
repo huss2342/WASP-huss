@@ -320,3 +320,25 @@ def test_user_pause_wins_over_auto_pause(app, fake):
     assert not eng.user_paused
     assert _wait_for(lambda: eng.state == RUNNING, 2.0)
     eng.stop_engine()
+
+
+def test_environment_pause_holds_and_resumes(fake, monkeypatch):
+    import core.environment as env
+    reasons = ["the screen is locked"] * 5 + [None]
+    monkeypatch.setattr(env, "pause_reason",
+                        lambda: reasons.pop(0) if reasons else None)
+    eng = make_engine()
+    eng.start_engine()
+    assert _wait_for(lambda: eng.state == PAUSED, 1.0)
+    assert _wait_for(lambda: eng.state == RUNNING, 4.0)
+    eng.stop_engine(2000)
+
+
+def test_env_pause_can_be_disabled(fake, monkeypatch):
+    import core.environment as env
+    monkeypatch.setattr(env, "pause_reason", lambda: "the screen is locked")
+    eng = make_engine(env_pause=False)
+    eng.start_engine()
+    time.sleep(0.4)
+    assert eng.state == RUNNING
+    eng.stop_engine(2000)

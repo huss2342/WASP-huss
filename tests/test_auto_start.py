@@ -120,11 +120,11 @@ def test_position_loads_pyautogui_lazily(win, monkeypatch):
 
 
 def test_own_injected_moves_are_not_take_over(win):
-    win.engine._last_injected_pos = (10, 10)
+    win.engine._expected.extend([(10, 10), (12, 10), (14, 10), (16, 10)])
     before = win.engine._user_input_at
-    win.engine.note_mouse_move(10, 10)
+    win.engine.note_mouse_move(12, 10)  # listener event lagging one step
     assert win.engine._user_input_at == before
-    win.engine.note_mouse_move(11, 10)
+    win.engine.note_mouse_move(400, 400)
     assert win.engine._user_input_at > before
 
 
