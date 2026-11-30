@@ -77,6 +77,7 @@ class ActivityEngine(QThread):
         self._expected = deque(maxlen=4)
         self._user_input_at = 0.0
         self._ignore_input_until = 0.0
+        self._last_injected_pos = None
         self._grace_until = 0.0
         self._last_switch_error = None
         self._pg = None
@@ -156,6 +157,11 @@ class ActivityEngine(QThread):
     def idle_seconds(self):
         """Seconds since the last user key press (own injections excluded)."""
         return time.monotonic() - self._user_input_at
+
+    def note_mouse_move(self, x, y):
+        """Mouse listener callback: our own injected steps are not take-over."""
+        if (int(x), int(y)) != self._last_injected_pos:
+            self.note_user_input()
 
     # ------------------------------------------------------------------
     # Thread body
@@ -333,6 +339,8 @@ class ActivityEngine(QThread):
     # User take-over detection
     # ------------------------------------------------------------------
     def _position(self):
+        if self._pg is None:
+            self._pg = _load_pyautogui()
         pos = self._pg.position()
         return int(pos[0]), int(pos[1])
 
@@ -425,7 +433,9 @@ class ActivityEngine(QThread):
         self._wait(min(max(wait, 0.005), 0.1))
 
     def _do_click(self):
+        self._ignore_input_until = time.monotonic() + 0.5
         self.mouse.human_click()
+        self._ignore_input_until = time.monotonic() + 0.3
         self._advance("click")
         self.clicks += 1
         self.clicked.emit(self.clicks)
@@ -433,7 +443,9 @@ class ActivityEngine(QThread):
         self.status.emit(f"Clicked at ({x}, {y})")
 
     def _do_scroll(self):
+        self._ignore_input_until = time.monotonic() + 0.5
         notches = self.mouse.scroll_a_little()
+        self._ignore_input_until = time.monotonic() + 0.3
         self._next["scroll"] = time.monotonic() + random.uniform(*SCROLL_INTERVAL)
         self.status.emit(f"Scrolled {'up' if notches > 0 else 'down'} {abs(notches)}")
 
@@ -466,10 +478,11 @@ class ActivityEngine(QThread):
 
     def _do_move(self):
         pos = self._position()
-        from core.mouse_controller import virtual_screen_bounds
+        from core.mouse_controller import move_duration, virtual_screen_bounds
         bounds = virtual_screen_bounds(self._pg.size())  # all monitors, not just primary
         tx, ty = random_target(pos, bounds, self._active.get("move_area", "screen"))
-        duration = 0.5 / max(0.1, float(self._active.get("move_speed", 1.0)))
+        distance = math.hypot(tx - pos[0], ty - pos[1])
+        duration = move_duration(distance, self._active.get("move_speed", 1.0))
 
         def on_step():
             if self._halted():
@@ -484,6 +497,7 @@ class ActivityEngine(QThread):
             return True
 
         def on_moved(x, y):
+            self._last_injected_pos = (int(x), int(y))
             self._remember_position((int(x), int(y)))
 
         # Note: we must NOT record the cursor position after an aborted move,

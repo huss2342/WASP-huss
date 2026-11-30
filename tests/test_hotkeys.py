@@ -51,3 +51,18 @@ def test_validate_hotkey():
     assert validate_hotkey("") is None  # disabled
     assert validate_hotkey("S")  # would fire while typing
     assert validate_hotkey("Shift+S")  # capital letters
+
+
+def test_mouse_events_route_to_take_over_callbacks():
+    from core.hotkeys import HotkeyManager
+    mgr = HotkeyManager()
+    keys, moves = [], []
+    mgr.on_user_input = lambda: keys.append(1)
+    mgr.on_mouse_move = lambda x, y: moves.append((x, y))
+    mgr._on_mouse_event(0, 0, 1, True)
+    mgr._on_mouse_move(3, 4)
+    assert keys == [1] and moves == [(3, 4)]
+    mgr._suspended = True
+    mgr._on_mouse_move(5, 6)
+    mgr._on_mouse_event(0, 0, 1, True)
+    assert keys == [1] and moves == [(3, 4)]

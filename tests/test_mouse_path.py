@@ -73,3 +73,43 @@ def test_virtual_screen_bounds_shape_and_fallback(monkeypatch):
     assert w > 0 and h > 0
     monkeypatch.setattr("core.mouse_controller.sys.platform", "linux")
     assert virtual_screen_bounds((1280, 800)) == (0, 0, 1280, 800)
+
+
+def test_move_duration_scales_with_distance():
+    from core.mouse_controller import move_duration
+    assert move_duration(100) < move_duration(1500)
+    assert move_duration(100000) <= 1.4
+    assert move_duration(500, 2.0) == move_duration(500) / 2.0
+
+
+class _FakePG:
+    def __init__(self):
+        self.pos = (0, 0)
+        self.moves = []
+
+    def position(self):
+        return self.pos
+
+    def moveTo(self, x, y, _pause=False):
+        self.pos = (x, y)
+        self.moves.append((x, y))
+
+
+class _ForcedRng:
+    def random(self):
+        return 0.0  # always overshoot and hesitate
+
+    def randint(self, a, b):
+        return 20
+
+    def uniform(self, a, b):
+        return a
+
+
+def test_move_naturally_overshoots_and_lands_on_target():
+    from core.mouse_controller import MouseMover
+    pg = _FakePG()
+    mover = MouseMover(pg)
+    assert mover.move_naturally(500, 500, 0.05, rng=_ForcedRng()) is True
+    assert pg.moves[-1] == (500, 500)
+    assert any(x > 500 or y > 500 for x, y in pg.moves)

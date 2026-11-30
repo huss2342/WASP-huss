@@ -33,7 +33,8 @@ This fork focuses on **timing accuracy, control and quality of life**:
 - 🟢 **A visible tray icon** that shows the state (green = running, amber = paused, grey = stopped). Click it to show/hide the window, middle-click to start/stop.
 - 🚪 **Quitting really quits** - the X button stops everything and exits (or hides to the tray if you prefer). No more WASP secretly running in the background, no more two copies fighting over the mouse.
 - ✋ **Auto-pause** - grab the mouse or start typing and WASP gets out of your way, then resumes after you've been idle for a while.
-- 🤖 **Auto-start when idle** - WASP arms itself: walk away and it starts on its own after the same idle wait; take over the mouse and it pauses again. The wait is configurable and the whole behaviour can be switched off.
+- 🤖 **Auto-start when idle** - WASP arms itself: walk away and it starts on its own after the same idle wait; take over the mouse (move, click or scroll) and it pauses again. The wait is configurable, the behaviour can be switched off, and it respects your schedule window and an explicit Stop.
+- 🐭 **Human-like movement** - move duration scales with distance, with occasional overshoot-and-correct and mid-move hesitation instead of robotically fixed sweeps.
 - ⏸️ **Pause/Resume key (Ctrl+Alt+P)** - stop all activity instantly but stay armed; resume with the same key or from the tray.
 - 💾 **Settings are remembered** between launches, and can be **exported/imported as profiles** (JSON).
 - 🚫 **Window exclude list** - the switcher never touches apps you blacklist (personal windows, boss's chat, ...).

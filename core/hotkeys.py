@@ -147,11 +147,13 @@ class HotkeyManager(QObject):
         super().__init__(parent)
         self._bindings = {}
         self._listener = None
+        self._mouse_listener = None
         self._lock = threading.Lock()
         self._mods_down = {}
         self._keys_down = set()
         self._suspended = False
         self.on_user_input = None      # optional callable(), any thread
+        self.on_mouse_move = None      # optional callable(x, y), any thread
         self.error = None
 
     # ----------------------------------------------------------------- API
@@ -181,6 +183,16 @@ class HotkeyManager(QObject):
                 on_press=self._on_press, on_release=self._on_release)
             self._listener.daemon = True
             self._listener.start()
+            try:
+                from pynput import mouse
+                self._mouse_listener = mouse.Listener(
+                    on_move=self._on_mouse_move,
+                    on_click=self._on_mouse_event,
+                    on_scroll=self._on_mouse_event)
+                self._mouse_listener.daemon = True
+                self._mouse_listener.start()
+            except Exception:
+                self._mouse_listener = None
             self.error = None
             return True
         except Exception as exc:  # no X server, no permission, ...
@@ -191,13 +203,29 @@ class HotkeyManager(QObject):
 
     def stop(self):
         listener, self._listener = self._listener, None
-        if listener is not None:
-            try:
-                listener.stop()
-                if listener is not threading.current_thread():
-                    listener.join(1.0)
-            except Exception:
-                pass
+        mouse_listener, self._mouse_listener = self._mouse_listener, None
+        for owned in (listener, mouse_listener):
+            if owned is not None:
+                try:
+                    owned.stop()
+                    if owned is not threading.current_thread():
+                        owned.join(1.0)
+                except Exception:
+                    pass
+
+    def _on_mouse_move(self, x, y):
+        if self._suspended:
+            return
+        if self.on_mouse_move is not None:
+            self.on_mouse_move(x, y)
+        elif self.on_user_input is not None:
+            self.on_user_input()
+
+    def _on_mouse_event(self, *args):
+        if self._suspended:
+            return
+        if self.on_user_input is not None:
+            self.on_user_input()
 
     # ------------------------------------------------------------ internals
     def _active_modifiers(self, now):

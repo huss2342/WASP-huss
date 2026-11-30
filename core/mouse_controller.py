@@ -102,6 +102,11 @@ def random_target(current, screen_size, area="screen", rng=random,
             rng.randint(y0 + margin_y, y0 + height - margin_y))
 
 
+def move_duration(distance, speed=1.0):
+    """Longer sweeps take longer, like a real hand - not a fixed 0.5 s."""
+    return min(1.4, 0.18 + distance / 1400.0) / max(0.1, float(speed))
+
+
 class MouseMover:
     """Executes natural mouse movements with pyautogui."""
 
@@ -110,7 +115,7 @@ class MouseMover:
     def __init__(self, pyautogui_module):
         self.pg = pyautogui_module
 
-    def move_naturally(self, x, y, duration, on_step=None, on_moved=None):
+    def move_naturally(self, x, y, duration, on_step=None, on_moved=None, rng=random):
         """Move the cursor to (x, y) along a natural curve.
 
         ``on_step()`` is called before every step; if it returns False the
@@ -118,9 +123,21 @@ class MouseMover:
         after the cursor was moved. Returns True if the target was reached.
         """
         start = self.pg.position()
-        path = natural_path((start[0], start[1]), (x, y), duration)
+        start = (start[0], start[1])
+        target = (x, y)
+        distance = math.hypot(x - start[0], y - start[1])
+        if distance > 150 and rng.random() < 0.12:
+            # overshoot a little, then correct - humans rarely land dead-on
+            over = (x + rng.randint(-35, 35), y + rng.randint(-35, 35))
+            path = natural_path(start, over, duration * 0.8, rng)
+            path += natural_path(over, target, duration * 0.2, rng)[1:]
+        else:
+            path = natural_path(start, target, duration, rng)
+        hesitate_at = int(len(path) * 0.6) if rng.random() < 0.2 else -1
         next_step = time.monotonic()
-        for px, py in path:
+        for i, (px, py) in enumerate(path):
+            if i == hesitate_at:
+                time.sleep(rng.uniform(0.08, 0.25))
             if on_step is not None and on_step() is False:
                 return False
             self.pg.moveTo(px, py, _pause=False)

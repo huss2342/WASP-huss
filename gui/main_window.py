@@ -78,6 +78,7 @@ class MainWindow(QMainWindow):
         self.engine.switcher.exclude_titles.add(self.windowTitle())
         self.hotkeys = HotkeyManager()
         self.hotkeys.on_user_input = self.engine.note_user_input
+        self.hotkeys.on_mouse_move = self.engine.note_mouse_move
         self.scheduler = Scheduler(settings)
 
         self.init_ui()
@@ -94,6 +95,7 @@ class MainWindow(QMainWindow):
         self.scheduler.start()   # may start the engine right away
 
         # Auto-start from a full stop once the user has been idle long enough
+        self._auto_start_armed = True
         self._last_activity = time.monotonic()
         self._last_pos = None
         self._auto_start_timer = QTimer(self, interval=1000)
@@ -269,6 +271,8 @@ class MainWindow(QMainWindow):
             self.apply_hotkeys()
         elif key == "esc_hides":
             self.apply_hotkeys()
+        elif key == "auto_start_idle" and value:
+            self._auto_start_armed = True
         if key.startswith("switch_"):
             self._update_switch_summary()
 
@@ -357,6 +361,12 @@ class MainWindow(QMainWindow):
             self._last_activity = now
             self._last_pos = None
             return
+        if not self._auto_start_armed:
+            self._last_activity = now
+            return
+        if self.settings["schedule_enabled"] and not self.scheduler.is_inside_window():
+            self._last_activity = now
+            return
         if self.engine.idle_seconds() < 1:
             self._last_activity = now
         try:
@@ -377,6 +387,7 @@ class MainWindow(QMainWindow):
     def start_activity(self, source="button"):
         if self._quitting:
             return
+        self._auto_start_armed = True
         if self.engine.isRunning():
             if self.engine.state != STOPPED:
                 return
@@ -388,6 +399,9 @@ class MainWindow(QMainWindow):
             self.tray.notify("WASP started", "Activity is running.", 1500)
 
     def stop_activity(self, source="button"):
+        if source in ("button", "hotkey", "panic"):
+            # An explicit stop disarms auto-start until the next manual start
+            self._auto_start_armed = False
         if not self.engine.isRunning():
             return
         if not self.engine.stop_engine(3000):

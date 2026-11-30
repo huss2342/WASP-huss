@@ -1,6 +1,7 @@
 """Auto-start from a full stop after the idle wait, and the Esc-hides option."""
 import os
 import time
+from types import SimpleNamespace
 
 import pytest
 from PyQt6.QtCore import QEvent, QSettings, Qt
@@ -77,6 +78,54 @@ def test_disabled_auto_start_never_starts(win):
     win._last_activity = time.monotonic() - 60
     win._poll_auto_start()
     assert win.engine.state == "stopped"
+
+
+def test_auto_start_respects_schedule_window(win, monkeypatch):
+    win.settings.set("schedule_enabled", True)
+    monkeypatch.setattr(win.scheduler, "is_inside_window", lambda now=None: False)
+    win._last_activity = time.monotonic() - 60
+    win._poll_auto_start()
+    assert win.engine.state == "stopped"
+    monkeypatch.setattr(win.scheduler, "is_inside_window", lambda now=None: True)
+    states = []
+    win.engine.state_changed.connect(states.append)
+    win._last_activity = time.monotonic() - 60
+    win._poll_auto_start()
+    assert states and states[0] == "starting"
+    win.stop_activity(source="scheduler")
+    win.engine.wait(2000)
+
+
+def test_manual_stop_disarms_auto_start(win):
+    win.stop_activity(source="button")
+    win._last_activity = time.monotonic() - 60
+    win._poll_auto_start()
+    assert win.engine.state == "stopped"
+    win.start_activity()
+    assert win._auto_start_armed is True
+    win.stop_activity(source="scheduler")
+    win.engine.wait(2000)
+
+
+def test_scheduler_stop_keeps_auto_start_armed(win):
+    win.stop_activity(source="scheduler")
+    assert win._auto_start_armed is True
+
+
+def test_position_loads_pyautogui_lazily(win, monkeypatch):
+    fake = SimpleNamespace(position=lambda: (7, 8))
+    monkeypatch.setattr(engine_mod, "_load_pyautogui", lambda: fake)
+    win.engine._pg = None
+    assert win.engine._position() == (7, 8)
+
+
+def test_own_injected_moves_are_not_take_over(win):
+    win.engine._last_injected_pos = (10, 10)
+    before = win.engine._user_input_at
+    win.engine.note_mouse_move(10, 10)
+    assert win.engine._user_input_at == before
+    win.engine.note_mouse_move(11, 10)
+    assert win.engine._user_input_at > before
 
 
 def test_esc_hide_can_be_turned_off(win):
