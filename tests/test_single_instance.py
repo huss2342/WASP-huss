@@ -107,3 +107,10 @@ def test_second_listener_takes_over_name():
         assert got == ["quit"]
     finally:
         second.close()
+
+
+def test_listen_refuses_when_primary_alive(server):
+    srv, _received = server
+    second = SingleInstance(name=srv.name)
+    assert second.listen() is False
+    second.close()

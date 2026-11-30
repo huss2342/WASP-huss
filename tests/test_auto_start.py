@@ -120,12 +120,30 @@ def test_position_loads_pyautogui_lazily(win, monkeypatch):
 
 
 def test_own_injected_moves_are_not_take_over(win):
-    win.engine._expected.extend([(10, 10), (12, 10), (14, 10), (16, 10)])
+    now = time.monotonic()
+    win.engine._expected.extend([(10, 10, now), (12, 10, now), (14, 10, now), (16, 10, now)])
     before = win.engine._user_input_at
     win.engine.note_mouse_move(12, 10)  # listener event lagging one step
     assert win.engine._user_input_at == before
     win.engine.note_mouse_move(400, 400)
     assert win.engine._user_input_at > before
+
+
+def test_dead_listener_blocks_auto_start(win, monkeypatch):
+    monkeypatch.setattr(win.hotkeys, "is_running", lambda: False)
+    win._last_activity = time.monotonic() - 60
+    win._poll_auto_start()
+    assert win.engine.state == "stopped"
+
+
+def test_resume_spin_stays_editable_for_auto_start(win):
+    from gui.tabs.settings_tab import _sync_resume_spin
+    win.settings.set("on_user_input", "stop")
+    _sync_resume_spin(win)
+    assert win.resume_spin.isEnabled()
+    win.settings.set("auto_start_idle", False)
+    _sync_resume_spin(win)
+    assert not win.resume_spin.isEnabled()
 
 
 def test_esc_hide_can_be_turned_off(win):

@@ -83,6 +83,11 @@ def main(argv=None):
 
     app = WASP(sys.argv)
     if not instance.listen():
+        # A live primary may have appeared since our first probe (or its GUI
+        # was busy and missed the first send): forward instead of duplicating.
+        if instance.send(command):
+            print(f"WASP is already running - sent '{command}'.")
+            return 0
         print("Warning: could not register single-instance server; "
               "remote commands (--toggle, --quit, ...) will not reach this copy.")
 

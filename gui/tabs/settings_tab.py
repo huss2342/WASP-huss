@@ -44,6 +44,12 @@ def _import_settings(win):
     win.update_status(message)
 
 
+def _sync_resume_spin(win):
+    # The idle wait also drives auto-start, so it stays editable in Stop/Ignore mode
+    win.resume_spin.setEnabled(
+        win.settings["on_user_input"] == "pause" or win.settings["auto_start_idle"])
+
+
 def create_settings_tab(win):
     s = win.settings
     tab = QWidget()
@@ -104,9 +110,9 @@ def create_settings_tab(win):
     ua.setColumnStretch(2, 1)
     ua_group.setLayout(ua)
     layout.addWidget(ua_group)
-    win.user_input_combo.currentIndexChanged.connect(
-        lambda _i: win.resume_spin.setEnabled(win.settings["on_user_input"] == "pause"))
-    win.resume_spin.setEnabled(s["on_user_input"] == "pause")
+    win.user_input_combo.currentIndexChanged.connect(lambda _i: _sync_resume_spin(win))
+    win.auto_start_box.toggled.connect(lambda _v: _sync_resume_spin(win))
+    _sync_resume_spin(win)
 
     # --- Window & tray ----------------------------------------------
     wt_group = QGroupBox("Window and tray")

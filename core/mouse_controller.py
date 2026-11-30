@@ -147,7 +147,10 @@ class MouseMover:
                 return False
             self.pg.moveTo(px, py, _pause=False)
             if on_moved is not None:
-                on_moved(px, py)
+                # Record where the cursor actually landed: the OS clips
+                # off-screen points, so the requested point can be a lie.
+                actual = self.pg.position()
+                on_moved(actual[0], actual[1])
             next_step += self.STEP_SECONDS
             delay = next_step - time.monotonic()
             if delay > 0:

@@ -140,7 +140,7 @@ jobs:
           # Menu entry + icon so the app shows up in the application menu
           mkdir -p deb_pkg/usr/share/applications deb_pkg/usr/share/pixmaps
           printf '[Desktop Entry]\nName=WASP\nComment=Workplace Activity Simulation Program\nExec=wasp-app\nIcon=wasp\nType=Application\nCategories=Utility;\n' > deb_pkg/usr/share/applications/wasp-app.desktop
-          if [ -f icon.ico ]; then convert icon.ico deb_pkg/usr/share/pixmaps/wasp.png; else touch deb_pkg/usr/share/pixmaps/wasp.png; fi
+          if [ -f icon.ico ]; then convert icon.ico[0] deb_pkg/usr/share/pixmaps/wasp.png; else touch deb_pkg/usr/share/pixmaps/wasp.png; fi
           
           dpkg-deb --build deb_pkg "dist/WASP-${{ env.VERSION_TAG }}-linux.deb"
 
@@ -158,7 +158,7 @@ jobs:
           echo "Categories=Utility;" >> AppDir/wasp.desktop
           
           # Icon
-          if [ -f icon.ico ]; then convert icon.ico AppDir/wasp.png; else touch AppDir/wasp.png; fi
+          if [ -f icon.ico ]; then convert icon.ico[0] AppDir/wasp.png; else touch AppDir/wasp.png; fi
           
           # AppRun
           echo '#!/bin/sh' > AppDir/AppRun

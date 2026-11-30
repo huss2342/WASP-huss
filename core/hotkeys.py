@@ -150,7 +150,7 @@ class HotkeyManager(QObject):
         self._mouse_listener = None
         self._lock = threading.Lock()
         self._mods_down = {}
-        self._keys_down = set()
+        self._keys_down = {}
         self._suspended = False
         self.on_user_input = None      # optional callable(), any thread
         self.on_mouse_move = None      # optional callable(x, y), any thread
@@ -191,8 +191,9 @@ class HotkeyManager(QObject):
                     on_scroll=self._on_mouse_event)
                 self._mouse_listener.daemon = True
                 self._mouse_listener.start()
-            except Exception:
+            except Exception as exc:
                 self._mouse_listener = None
+                self.status.emit(f"Mouse tracking unavailable: {exc}")
             self.error = None
             return True
         except Exception as exc:  # no X server, no permission, ...
@@ -261,8 +262,9 @@ class HotkeyManager(QObject):
             if kid in MODIFIERS:
                 self._mods_down[kid] = now
             else:
-                repeat = kid in self._keys_down
-                self._keys_down.add(kid)
+                repeat = (kid in self._keys_down
+                          and now - self._keys_down[kid] < self.STALE_MODIFIER_SECONDS)
+                self._keys_down[kid] = now
                 if not repeat and not self._suspended:
                     combo = (self._active_modifiers(now), kid)
                     with self._lock:
@@ -280,6 +282,6 @@ class HotkeyManager(QObject):
         try:
             kid = normalize_key(*_key_parts(key))
             self._mods_down.pop(kid, None)
-            self._keys_down.discard(kid)
+            self._keys_down.pop(kid, None)
         except Exception:
             pass

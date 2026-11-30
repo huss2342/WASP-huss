@@ -113,3 +113,20 @@ def test_move_naturally_overshoots_and_lands_on_target():
     assert mover.move_naturally(500, 500, 0.05, rng=_ForcedRng()) is True
     assert pg.moves[-1] == (500, 500)
     assert any(x > 500 or y > 500 for x, y in pg.moves)
+
+
+class _ClippingPG(_FakePG):
+    def moveTo(self, x, y, _pause=False):
+        super().moveTo(max(0, min(1279, x)), max(0, min(799, y)), _pause)
+
+
+def test_on_moved_reports_actual_clipped_position():
+    from core.mouse_controller import MouseMover
+    pg = _ClippingPG()
+    pg.pos = (640, 400)
+    seen = []
+    MouseMover(pg).move_naturally(-500, -500, 0.2,
+                                  on_moved=lambda x, y: seen.append((x, y)))
+    assert seen
+    assert all(0 <= x <= 1279 and 0 <= y <= 799 for x, y in seen)
+    assert seen[-1] == (0, 0)

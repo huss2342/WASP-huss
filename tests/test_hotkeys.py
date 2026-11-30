@@ -66,3 +66,18 @@ def test_mouse_events_route_to_take_over_callbacks():
     mgr._on_mouse_move(5, 6)
     mgr._on_mouse_event(0, 0, 1, True)
     assert keys == [1] and moves == [(3, 4)]
+
+
+def test_stale_key_press_does_not_suppress_hotkey():
+    import time
+    from types import SimpleNamespace
+    from core.hotkeys import HotkeyManager
+    mgr = HotkeyManager()
+    mgr.set_hotkeys({"hotkey_toggle": "F9"})
+    fired = []
+    mgr.triggered.connect(fired.append)
+    mgr._keys_down["f9"] = time.monotonic() - 10  # the release was missed
+    mgr._on_press(SimpleNamespace(name="f9"))
+    assert fired == ["hotkey_toggle"]
+    mgr._on_press(SimpleNamespace(name="f9"))  # fresh press: genuine repeat
+    assert fired == ["hotkey_toggle"]

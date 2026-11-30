@@ -96,6 +96,7 @@ class MainWindow(QMainWindow):
 
         # Auto-start from a full stop once the user has been idle long enough
         self._auto_start_armed = True
+        self._listener_check_ticks = 0
         self._last_activity = time.monotonic()
         self._last_pos = None
         self._auto_start_timer = QTimer(self, interval=1000)
@@ -364,6 +365,11 @@ class MainWindow(QMainWindow):
         if not self._auto_start_armed:
             self._last_activity = now
             return
+        if not self.hotkeys.is_running():
+            # Without the global listener we cannot see the user typing:
+            # never auto-start blind.
+            self._last_activity = now
+            return
         if self.settings["schedule_enabled"] and not self.scheduler.is_inside_window():
             self._last_activity = now
             return
@@ -491,6 +497,10 @@ class MainWindow(QMainWindow):
         if self.engine.state == RUNNING:
             self._active_seconds += 1
             self.runtime_label.setText(f"Active: {format_duration(self._active_seconds)}")
+        self._listener_check_ticks += 1
+        if self._listener_check_ticks >= 5:
+            self._listener_check_ticks = 0
+            self._check_hotkey_listener()
         self._ticks_since_save += 1
         if self._ticks_since_save >= STATS_SAVE_EVERY:
             self.save_counters()
@@ -538,10 +548,10 @@ class MainWindow(QMainWindow):
             self.hide()
             if not self._hide_hint_shown:
                 self._hide_hint_shown = True
-                self.tray.notify(
-                    "WASP is still running",
-                    f"Press {native_hotkey_text(self.settings['hotkey_window'])} or click the "
-                    "tray icon to show it again.")
+                key = self.settings["hotkey_window"]
+                hint = (f"Press {native_hotkey_text(key)} or click the tray icon to show it again."
+                        if key else "Click the tray icon to show it again.")
+                self.tray.notify("WASP is still running", hint)
         else:
             # No tray on this desktop: never hide completely or the window
             # could not be found again.

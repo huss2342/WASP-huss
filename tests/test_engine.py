@@ -342,3 +342,50 @@ def test_env_pause_can_be_disabled(fake, monkeypatch):
     time.sleep(0.4)
     assert eng.state == RUNNING
     eng.stop_engine(2000)
+
+
+def test_lagged_own_move_is_ignored_within_age(app, fake):
+    eng = make_engine()
+    eng._expected.append((100, 100, time.monotonic() - 0.3))
+    before = eng._user_input_at
+    eng.note_mouse_move(100, 100)
+    assert eng._user_input_at == before
+
+
+def test_stale_expected_positions_expire(app, fake):
+    eng = make_engine()
+    eng._expected.append((100, 100, time.monotonic() - 2.0))
+    before = eng._user_input_at
+    eng.note_mouse_move(900, 900)
+    assert eng._user_input_at > before
+    assert not eng._expected
+
+
+def test_env_resume_refreshes_deadlines(fake, monkeypatch):
+    import core.environment as env
+    reasons = ["the screen is locked"] * 4 + [None]
+    monkeypatch.setattr(env, "pause_reason",
+                        lambda: reasons.pop(0) if reasons else None)
+    eng = make_engine(click_fixed=1, move_enabled=False, scroll_enabled=False)
+    eng.start_engine()
+    assert _wait_for(lambda: eng.state == PAUSED, 1.0)
+    assert _wait_for(lambda: eng.state == RUNNING, 4.0)
+    time.sleep(0.5)
+    assert eng.clicks == 0
+    time.sleep(0.8)
+    assert eng.clicks == 1
+    eng.stop_engine(2000)
+
+
+def test_stop_during_env_pause_does_not_resume(app, fake, monkeypatch):
+    import core.environment as env
+    monkeypatch.setattr(env, "pause_reason", lambda: "the screen is locked")
+    eng = make_engine()
+    states = []
+    eng.state_changed.connect(states.append)
+    eng.start_engine()
+    assert _wait_for(lambda: eng.state == PAUSED, 1.0)
+    assert eng.stop_engine(2000)
+    app.processEvents()
+    assert states[-1] == STOPPED
+    assert RUNNING not in states[states.index(PAUSED):]

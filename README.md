@@ -3,15 +3,13 @@
 <div align="center">
 
 ![Version](https://img.shields.io/github/v/tag/huss2342/WASP-huss?label=version&color=blue)
-![Python](https://img.shields.io/badge/python-3.8+-green)
+![Python](https://img.shields.io/badge/python-3.9+-green)
 ![Status](https://img.shields.io/badge/status-always%20productive-brightgreen)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)
 
 **Outsmarting Corporate Surveillance Since 2025**
 
 *Because your Boss/HR/Manager doesn't need to know you took a coffee break* ☕
-
-<a href="https://www.producthunt.com/products/wasp-2?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-w-a-s-p" target="_blank" rel="noopener noreferrer"><img alt="W.A.S.P. - Undetectable Open-Source Mouse Jiggler &amp; Activity Simulator | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1249383&amp;theme=light&amp;t=1789386191215"></a>
 
 ![WASP main window](docs/screenshots/main-control.png)
 
@@ -22,6 +20,10 @@
 An intelligent, multi-modal activity simulator with natural acceleration curves, keyboard emulation, and window switching. The free, open-source alternative to expensive mouse jigglers. Take your breaks guilt-free while maintaining system activity. Features physics-based mouse movements that are indistinguishable from real human input.
 
 ---
+
+## 🙏 Credits
+
+This is a fork of [WASP](https://github.com/Deadpool2000/WASP) by Deadpool2000, licensed under the AGPL-3.0. This fork modifies the original (timing accuracy, auto-start, screen awareness, human-like movement and more); the commit history documents every change. The upstream author's funding links are kept in `.github/FUNDING.yml` as credit.
 
 ## 🆕 What's New in This Fork
 
@@ -110,7 +112,7 @@ WASP simulates natural mouse activity and clicks to keep those tracking demons t
 
 ### Option A: Pre-built app (recommended, no Python needed)
 
-Every release on the [Releases page](https://github.com/huss2342/WASP-huss/releases) ships ready-to-run packages for all three platforms, plus a `SHA256SUMS` file to verify your download. File names carry the version, e.g. `WASP-v0.2.0-windows.exe`.
+Every release on the [Releases page](https://github.com/huss2342/WASP-huss/releases) ships ready-to-run packages for all three platforms, plus per-OS `SHA256SUMS` files to verify your download. File names carry the version, e.g. `WASP-v0.2.0-windows.exe`.
 
 | Platform | Download | Install |
 |----------|----------|---------|
@@ -125,7 +127,7 @@ Every release on the [Releases page](https://github.com/huss2342/WASP-huss/relea
 
 #### Prerequisites
 
-- Python 3.8+ (the language of rebellion)
+- Python 3.9+ (the language of rebellion)
 - A burning desire for work-life balance
 
 #### Linux Users 🐧

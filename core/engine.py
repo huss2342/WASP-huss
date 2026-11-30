@@ -37,6 +37,7 @@ PAUSED = "paused"
 # The cursor must be this far (px) from where WASP put it before we decide
 # that a human moved it.
 USER_MOVE_THRESHOLD = 12
+EXPECTED_MOVE_AGE = 0.5
 # Key presses within this many seconds after (re)starting are ignored, so the
 # Start hotkey itself does not immediately pause the engine.
 INPUT_GRACE_SECONDS = 1.0
@@ -75,7 +76,7 @@ class ActivityEngine(QThread):
         self._user_pause = threading.Event()
         self._state = STOPPED
         self._next = {}
-        self._expected = deque(maxlen=4)
+        self._expected = deque(maxlen=64)
         self._user_input_at = 0.0
         self._ignore_input_until = 0.0
         self._grace_until = 0.0
@@ -165,6 +166,7 @@ class ActivityEngine(QThread):
         injected positions, not just the last one.
         """
         pos = (int(x), int(y))
+        self._prune_expected()
         if self._expected and not self._mouse_moved_by_user(pos):
             return
         self.note_user_input()
@@ -246,10 +248,9 @@ class ActivityEngine(QThread):
             if not environment.pause_reason():
                 break
             self._stop_evt.wait(0.5)
-        self._expected.clear()
-        self._remember_position()
-        self._grace_until = time.monotonic() + INPUT_GRACE_SECONDS
-        self._set_state(RUNNING)
+        if self._stopping():
+            return False
+        self._begin_running()
         self.status.emit("Resumed - the screen is back")
         return True
 
@@ -375,13 +376,21 @@ class ActivityEngine(QThread):
         return int(pos[0]), int(pos[1])
 
     def _remember_position(self, pos=None):
-        self._expected.append(pos if pos is not None else self._position())
+        x, y = pos if pos is not None else self._position()
+        self._expected.append((int(x), int(y), time.monotonic()))
+
+    def _prune_expected(self):
+        now = time.monotonic()
+        while self._expected and now - self._expected[0][2] > EXPECTED_MOVE_AGE:
+            self._expected.popleft()
 
     def _mouse_moved_by_user(self, pos):
+        # No pruning here: the polling take-over check needs the last injected
+        # baseline even when it is older than the listener-lag window.
         if not self._expected:
             return False
         return all(math.hypot(pos[0] - ex, pos[1] - ey) > USER_MOVE_THRESHOLD
-                   for ex, ey in self._expected)
+                   for ex, ey, _t in self._expected)
 
     def _user_took_over(self):
         if self._active.get("on_user_input", "pause") == "ignore":
@@ -435,7 +444,7 @@ class ActivityEngine(QThread):
     # Activities
     # ------------------------------------------------------------------
     def _due(self, name):
-        if self._user_pause.is_set():
+        if self._halted():
             return False
         return self._active.get(f"{name}_enabled") and time.monotonic() >= self._next.get(name, 0)
 

@@ -38,7 +38,7 @@ def _detect():
     return None
 
 
-def _run(cmd, timeout=1.0):
+def _run(cmd, timeout=0.5):
     return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
 
 

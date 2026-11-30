@@ -40,7 +40,9 @@ class SingleInstance(QObject):
             return False
         socket.write((command + "\n").encode("utf-8"))
         socket.flush()
-        socket.waitForBytesWritten(timeout_ms)
+        if not socket.waitForBytesWritten(timeout_ms):
+            socket.disconnectFromServer()
+            return False
         # Wait for the acknowledgement so the command is not lost
         socket.waitForReadyRead(timeout_ms)
         socket.disconnectFromServer()
@@ -48,6 +50,13 @@ class SingleInstance(QObject):
 
     def listen(self):
         """Become the primary instance. Returns False if that failed."""
+        # Someone may already be alive: probe before touching the socket file,
+        # otherwise a second launch would steal a live instance's server.
+        probe = QLocalSocket()
+        probe.connectToServer(self.name)
+        if probe.waitForConnected(200):
+            probe.disconnectFromServer()
+            return False
         # A crashed instance can leave a stale socket file behind (Unix)
         QLocalServer.removeServer(self.name)
         self._server = QLocalServer(self)
