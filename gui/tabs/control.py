@@ -4,7 +4,7 @@ from PyQt6.QtWidgets import (QCheckBox, QGridLayout, QGroupBox, QHBoxLayout,
 
 from gui.tabs.common import hint
 from gui.widgets import (IntervalEditor, bind_checkbox, bind_combobox,
-                         bind_spinbox, make_combo, spin)
+                         bind_spinbox, link_min_max, make_combo, spin)
 
 
 def create_control_tab(win):
@@ -42,10 +42,7 @@ def create_control_tab(win):
     po.addWidget(QLabel("Rest between moves"))
     win.pause_min = bind_spinbox(spin(0.0, 60.0, " s", double=True, step=0.5), s, "move_pause_min")
     win.pause_max = bind_spinbox(spin(0.0, 60.0, " s", double=True, step=0.5), s, "move_pause_max")
-    win.pause_min.valueChanged.connect(
-        lambda v: win.pause_max.setValue(v) if v > win.pause_max.value() else None)
-    win.pause_max.valueChanged.connect(
-        lambda v: win.pause_min.setValue(v) if v < win.pause_min.value() else None)
+    link_min_max(win.pause_min, win.pause_max)
     po.addWidget(win.pause_min)
     po.addWidget(QLabel("to"))
     po.addWidget(win.pause_max)

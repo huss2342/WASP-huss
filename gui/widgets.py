@@ -52,6 +52,14 @@ def bind_time(edit, settings, key):
     return edit
 
 
+def link_min_max(min_box, max_box):
+    """Keep two spinboxes ordered while the user edits either."""
+    min_box.valueChanged.connect(
+        lambda v: max_box.setValue(v) if v > max_box.value() else None)
+    max_box.valueChanged.connect(
+        lambda v: min_box.setValue(v) if v < min_box.value() else None)
+
+
 def make_combo(items):
     """``items``: list of (label, data)."""
     combo = QComboBox()
@@ -94,10 +102,7 @@ class IntervalEditor(QWidget):
         self.max_box = bind_spinbox(spin(minimum, maximum), settings, f"{prefix}_max")
 
         # Keep min <= max while the user edits
-        self.min_box.valueChanged.connect(
-            lambda v: self.max_box.setValue(v) if v > self.max_box.value() else None)
-        self.max_box.valueChanged.connect(
-            lambda v: self.min_box.setValue(v) if v < self.min_box.value() else None)
+        link_min_max(self.min_box, self.max_box)
 
         for w in (self.random_box, self.every_label, self.fixed,
                   self.min_box, self.dash, self.max_box):

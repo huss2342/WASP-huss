@@ -93,9 +93,6 @@ class ActivityEngine(QThread):
     def state(self):
         return self._state
 
-    def is_active(self):
-        return self.isRunning()
-
     @property
     def user_paused(self):
         """True while the user has paused activity (engine stays armed)."""

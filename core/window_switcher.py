@@ -10,17 +10,16 @@ we always check that the target really became the foreground window.
 Linux uses ``wmctrl``.
 """
 
+import os
 import random
 import shutil
 import subprocess
 import sys
 import time
 
-SYSTEM_KEYWORDS = [
-    "ProSlacker", "System Configuration", "Display Settings", "Volume Control",
-    "Network Diagnostics", "Power Options", "Device Manager", "Windows Update",
-    "Security Center", "Performance Monitor", "Task Scheduler",
-]
+from core.stealth import DISGUISE_TITLES
+
+SYSTEM_KEYWORDS = DISGUISE_TITLES
 
 # OS shell windows that should never be "switched to" (matched exactly)
 SYSTEM_TITLES = {
@@ -180,6 +179,8 @@ class WindowSwitcher:
     def availability_problem(self):
         """Return a human readable reason why switching can't work, or None."""
         if IS_LINUX:
+            if os.environ.get("WAYLAND_DISPLAY") or os.environ.get("XDG_SESSION_TYPE") == "wayland":
+                return "window switching needs X11 - Wayland is not supported"
             if shutil.which("wmctrl") is None:
                 return "wmctrl is not installed (sudo apt-get install wmctrl)"
             return None
@@ -248,8 +249,10 @@ class WindowSwitcher:
         target = random.choice(choices)
         try:
             if IS_LINUX:
-                subprocess.run(["wmctrl", "-a", target], timeout=3,
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                done = subprocess.run(["wmctrl", "-a", target], timeout=3,
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                if done.returncode != 0:
+                    return False, f"wmctrl could not activate ({target})"
             else:
                 ok, error = _win_activate(candidates[target])
                 if not ok:

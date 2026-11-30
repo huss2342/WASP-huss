@@ -13,19 +13,13 @@ from core.engine import PAUSED, RUNNING, STARTING, STOPPED, ActivityEngine
 from core.hotkeys import HotkeyManager
 from core.scheduler import Scheduler
 from core.settings import DEFAULTS, HOTKEY_ACTIONS
+from core.stealth import DISGUISE_TITLES
 from core.timing import format_duration
 from gui.about_tab import AboutTab
 from gui.tabs import control, log, schedule, settings_tab, windows
 from gui.tabs.settings_tab import HOTKEY_KEYS
 from gui.tray import TrayController, status_icon
 from gui.widgets import native_hotkey_text, validate_hotkey
-
-RANDOM_TITLES = [
-    "System Configuration", "Display Settings", "Volume Control",
-    "Network Diagnostics", "Power Options", "Device Manager",
-    "Windows Update", "Security Center", "Performance Monitor",
-    "Task Scheduler",
-]
 
 SLOGANS = [
     "Defending Your Right to Rest",
@@ -74,7 +68,7 @@ class MainWindow(QMainWindow):
         self._active_seconds = 0
         self._fallback_shortcuts = []
 
-        self.setWindowTitle(random.choice(RANDOM_TITLES))
+        self.setWindowTitle(random.choice(DISGUISE_TITLES))
         self.setWindowIcon(status_icon(STOPPED))
         self.setMinimumSize(600, 640)
         self.resize(620, 700)
@@ -357,9 +351,6 @@ class MainWindow(QMainWindow):
     # ==================================================================
     # Start / stop
     # ==================================================================
-    def is_active(self):
-        return self.engine.isRunning()
-
     def _poll_auto_start(self):
         now = time.monotonic()
         if not self.settings["auto_start_idle"] or self.engine.state != STOPPED:
@@ -543,8 +534,6 @@ class MainWindow(QMainWindow):
             self.showMinimized()
 
     # Backwards compatible name
-    hide_to_tray = hide_window
-
     def toggle_window(self):
         if self.isVisible() and not self.isMinimized():
             self.hide_window()
@@ -654,6 +643,8 @@ class MainWindow(QMainWindow):
         self._quitting = True
         self.scheduler.stop()
         self.tick_timer.stop()
+        self._auto_start_timer.stop()
+        self.about_tab.stop_checker()
         self.engine.stop_engine(3000)
         self.save_counters()
         self.hotkeys.stop()

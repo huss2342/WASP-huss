@@ -120,6 +120,8 @@ def create_settings_tab(win):
     win.autostart_check = bind_checkbox(QCheckBox("Start WASP when I log in"), s, "autostart")
     wt.addWidget(win.autostart_check, 4, 0, 1, 2)
     wt.addWidget(bind_checkbox(QCheckBox("Show tray notifications"), s, "notifications"), 5, 0, 1, 2)
+    wt.addWidget(bind_checkbox(QCheckBox("Write a log file next to the settings file"), s,
+                               "log_to_file"), 6, 0, 1, 2)
     wt.setColumnStretch(2, 1)
     wt_group.setLayout(wt)
     layout.addWidget(wt_group)

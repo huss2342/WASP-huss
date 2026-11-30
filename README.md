@@ -113,7 +113,7 @@ Every release on the [Releases page](https://github.com/huss2342/WASP-huss/relea
 | **Windows** | `WASP-…-windows.exe` | Double-click it. One portable file - nothing is installed, keep it anywhere and run it from there. |
 | **Linux (Debian/Ubuntu)** | `WASP-…-linux.deb` | `sudo apt install ./WASP-…-linux.deb`, then start WASP from your app menu or by typing `wasp-app`. |
 | **Linux (other distros)** | `WASP-…-linux.AppImage` | `chmod +x WASP-…-linux.AppImage` then run it. On newer Ubuntu/Debian install `libfuse2` first if it complains. |
-| **macOS** | `WASP-…-macos.dmg` | Open the disk image and drag WASP to Applications (a `.app.zip` is also provided). |
+| **macOS (Apple Silicon)** | `WASP-…-macos-arm64.dmg` | Open the disk image and drag WASP to Applications (a `.app.zip` is also provided). Intel Macs: run from source (Option B). |
 
 > Windows SmartScreen may warn about the unsigned executable the first time: click *More info* → *Run anyway*.
 

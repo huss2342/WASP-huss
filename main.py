@@ -11,22 +11,7 @@ from PyQt6.QtWidgets import QApplication
 
 from core.resources import resource_path
 from core.single_instance import SingleInstance
-
-APP_NAMES = [
-    "System Configuration",
-    "Display Settings",
-    "Volume Control",
-    "Network Diagnostics",
-    "Canva",
-    "Adobe Photoshop 2025",
-    "Adobe Acrobat Reader",
-    "Visual Studio Code",
-    "ChatGPT",
-]
-
-ORG_NAMES = ["Microsoft", "Apple", "Google", "Amazon", "Adobe", "Canva", "OpenAI"]
-ORG_DOMAINS = ["microsoft.com", "apple.com", "google.com", "amazon.com",
-               "adobe.com", "canva.com", "openai.com"]
+from core.stealth import APP_NAMES, ORG_DOMAINS, ORG_NAMES
 
 
 class WASP(QApplication):
@@ -87,8 +72,6 @@ def main(argv=None):
     args = parse_args(sys.argv[1:] if argv is None else argv)
     command = args.command or "show"
 
-    app = WASP(sys.argv)
-
     # Is WASP already running? Then just forward the command and exit.
     instance = SingleInstance()
     if instance.send(command):
@@ -97,6 +80,8 @@ def main(argv=None):
     if command in ("stop", "quit"):
         print("WASP is not running.")
         return 0
+
+    app = WASP(sys.argv)
     if not instance.listen():
         print("Warning: could not register single-instance server; "
               "remote commands (--toggle, --quit, ...) will not reach this copy.")

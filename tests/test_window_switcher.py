@@ -1,4 +1,5 @@
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -157,10 +158,26 @@ def test_linux_parses_wmctrl(monkeypatch):
 def test_linux_switch_uses_wmctrl(monkeypatch):
     monkeypatch.setattr(ws.shutil, "which", lambda name: "/usr/bin/wmctrl")
     runs = []
-    monkeypatch.setattr(ws.subprocess, "run", lambda cmd, **k: runs.append(cmd))
+    monkeypatch.setattr(ws.subprocess, "run",
+                        lambda cmd, **k: runs.append(cmd) or SimpleNamespace(returncode=0))
     sw = make_switcher(monkeypatch, [("Terminal", None)], platform="linux")
     assert sw.switch_to_random_window() == (True, "Terminal")
     assert runs == [["wmctrl", "-a", "Terminal"]]
+
+
+def test_linux_switch_failure_is_reported(monkeypatch):
+    monkeypatch.setattr(ws.shutil, "which", lambda name: "/usr/bin/wmctrl")
+    monkeypatch.setattr(ws.subprocess, "run", lambda cmd, **k: SimpleNamespace(returncode=1))
+    sw = make_switcher(monkeypatch, [("Terminal", None)], platform="linux")
+    ok, info = sw.switch_to_random_window()
+    assert ok is False and "wmctrl" in info
+
+
+def test_linux_wayland_is_unsupported(monkeypatch):
+    monkeypatch.setattr(ws, "IS_LINUX", True)
+    monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
+    monkeypatch.setattr(ws.shutil, "which", lambda name: "/usr/bin/wmctrl")
+    assert "Wayland" in WindowSwitcher().availability_problem()
 
 
 # ----------------------------------------------------------------------

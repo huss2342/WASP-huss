@@ -80,7 +80,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.12'
 
       - name: Install Dependencies
         run: |
@@ -134,7 +134,7 @@ jobs:
           echo "Version: $CLEAN_VER" >> deb_pkg/DEBIAN/control
           echo "Architecture: amd64" >> deb_pkg/DEBIAN/control
           echo "Maintainer: GitHub Action" >> deb_pkg/DEBIAN/control
-          echo "Depends: libglib2.0-0, libgl1, libegl1, libxkbcommon-x11-0, libdbus-1-3, libfontconfig1" >> deb_pkg/DEBIAN/control
+          echo "Depends: libglib2.0-0, libgl1, libegl1, libxkbcommon-x11-0, libdbus-1-3, libfontconfig1, libxcb-cursor0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-render-util0, libxcb-shape0, libxcb-xkb1, libxcb-util1" >> deb_pkg/DEBIAN/control
           echo "Description: WASP Application" >> deb_pkg/DEBIAN/control
           
           # Menu entry + icon so the app shows up in the application menu
@@ -184,12 +184,12 @@ jobs:
           
           # 1. Zip the .app
           cd dist
-          zip -r "WASP-${{ env.VERSION_TAG }}-macos.app.zip" WASP.app
+          zip -r "WASP-${{ env.VERSION_TAG }}-macos-arm64.app.zip" WASP.app
           cd ..
           
           # 2. Create DMG
           hdiutil create dist/WASP.dmg -srcfolder dist/WASP.app -ov -format UDZO
-          mv dist/WASP.dmg "dist/WASP-${{ env.VERSION_TAG }}-macos.dmg"
+          mv dist/WASP.dmg "dist/WASP-${{ env.VERSION_TAG }}-macos-arm64.dmg"
 
       - name: Move to Output Folder
         shell: bash
@@ -203,8 +203,8 @@ jobs:
             cp "dist/WASP-${{ env.VERSION_TAG }}-linux.deb" output/
             cp "dist/WASP-${{ env.VERSION_TAG }}-linux.AppImage" output/
           elif [ "${{ runner.os }}" == "macOS" ]; then
-            cp "dist/WASP-${{ env.VERSION_TAG }}-macos.dmg" output/
-            cp "dist/WASP-${{ env.VERSION_TAG }}-macos.app.zip" output/
+            cp "dist/WASP-${{ env.VERSION_TAG }}-macos-arm64.dmg" output/
+            cp "dist/WASP-${{ env.VERSION_TAG }}-macos-arm64.app.zip" output/
           fi
 
       - name: Generate SHA256 Checksums

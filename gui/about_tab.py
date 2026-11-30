@@ -125,6 +125,14 @@ class AboutTab(QWidget):
             
         layout.addWidget(self.license_text)
 
+    def stop_checker(self):
+        """Never leave the update-check thread running into widget teardown."""
+        checker = getattr(self, "checker", None)
+        if checker is not None and checker.isRunning():
+            checker.finished.disconnect(self.on_check_finished)
+            checker.wait(6000)
+        self.checker = None
+
     def check_updates(self):
         self.check_btn.setText("Checking...")
         self.check_btn.setEnabled(False)
