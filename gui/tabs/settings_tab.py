@@ -75,7 +75,7 @@ def create_settings_tab(win):
     layout.addWidget(hk_group)
 
     # --- User activity ----------------------------------------------
-    ua_group = QGroupBox("When I use the mouse or keyboard while WASP runs")
+    ua_group = QGroupBox("When I use the mouse or keyboard")
     ua = QGridLayout()
     win.user_input_combo = bind_combobox(make_combo([
         ("Pause, and resume once I'm idle again", "pause"),
@@ -90,6 +90,12 @@ def create_settings_tab(win):
     win.delay_spin = bind_spinbox(spin(0, 30), s, "start_delay")
     win.delay_spin.setToolTip("Gives you time to let go of the mouse")
     ua.addWidget(win.delay_spin, 2, 1)
+    win.auto_start_box = bind_checkbox(
+        QCheckBox("Auto-start from a full stop once I've been idle this long"), s, "auto_start_idle")
+    win.auto_start_box.setToolTip(
+        "WASP arms itself: after the idle wait above it starts on its own, "
+        "and taking over the mouse or keyboard pauses it again")
+    ua.addWidget(win.auto_start_box, 3, 0, 1, 2)
     ua.setColumnStretch(2, 1)
     ua_group.setLayout(ua)
     layout.addWidget(ua_group)

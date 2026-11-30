@@ -33,6 +33,7 @@ This fork focuses on **timing accuracy, control and quality of life**:
 - 🟢 **A visible tray icon** that shows the state (green = running, amber = paused, grey = stopped). Click it to show/hide the window, middle-click to start/stop.
 - 🚪 **Quitting really quits** - the X button stops everything and exits (or hides to the tray if you prefer). No more WASP secretly running in the background, no more two copies fighting over the mouse.
 - ✋ **Auto-pause** - grab the mouse or start typing and WASP gets out of your way, then resumes after you've been idle for a while.
+- 🤖 **Auto-start when idle** - WASP arms itself: walk away and it starts on its own after the same idle wait; take over the mouse and it pauses again. The wait is configurable and the whole behaviour can be switched off.
 - ⏸️ **Pause/Resume key (Ctrl+Alt+P)** - stop all activity instantly but stay armed; resume with the same key or from the tray.
 - 💾 **Settings are remembered** between launches, and can be **exported/imported as profiles** (JSON).
 - 🚫 **Window exclude list** - the switcher never touches apps you blacklist (personal windows, boss's chat, ...).
@@ -105,7 +106,7 @@ WASP simulates natural mouse activity and clicks to keep those tracking demons t
 
 ### Option A: Pre-built app (recommended, no Python needed)
 
-Every release on the [Releases page](https://github.com/huss2342/WASP-huss/releases) ships ready-to-run packages for all three platforms, plus a `SHA256SUMS` file to verify your download. File names carry the version, e.g. `WASP-v0.1.0-windows.exe`.
+Every release on the [Releases page](https://github.com/huss2342/WASP-huss/releases) ships ready-to-run packages for all three platforms, plus a `SHA256SUMS` file to verify your download. File names carry the version, e.g. `WASP-v0.2.0-windows.exe`.
 
 | Platform | Download | Install |
 |----------|----------|---------|
@@ -160,9 +161,10 @@ sudo apt-get install python3-tk python3-dev wmctrl
 1. **Pick what to simulate** on the *Control* tab: move mouse, click, scroll, press a key, switch windows. Untick anything you don't want (e.g. untick **Click** for a click-free jiggle).
 2. **Start**: press the big Start button, **Ctrl+Alt+S**, or middle-click the tray icon. You get a 3-second countdown to let go of the mouse.
 3. **Hide it**: press **Ctrl+Alt+H**, **Esc**, the *Hide* button, or click the tray icon. WASP keeps running in the tray.
-4. **Come back**: just grab the mouse. WASP pauses automatically and resumes once you've been idle for 30 seconds (configurable).
-5. **Stop**: **Ctrl+Alt+S** again, or **F9** to panic-stop everything.
-6. **Quit**: close the window (X), **Ctrl+Alt+Q**, or *Quit WASP* in the tray menu. Everything stops and the process exits.
+4. **Reveal it again**: click the tray icon or press **Ctrl+Alt+H** - both toggle the window. Don't like **Esc** hiding it? Untick *Esc hides the window* on the **⚙️ Settings** tab.
+5. **Come back**: just grab the mouse. WASP pauses automatically and resumes once you've been idle for 30 seconds (configurable). With *Auto-start from a full stop* ticked (default), walking away even starts WASP on its own after that same idle wait.
+6. **Stop**: **Ctrl+Alt+S** again, or **F9** to panic-stop everything.
+7. **Quit**: close the window (X), **Ctrl+Alt+Q**, or *Quit WASP* in the tray menu. Everything stops and the process exits.
 
 Changes to any setting apply immediately, even while running, and are saved for next time.
 

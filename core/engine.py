@@ -156,6 +156,10 @@ class ActivityEngine(QThread):
         if now >= self._ignore_input_until:
             self._user_input_at = now
 
+    def idle_seconds(self):
+        """Seconds since the last user key press (own injections excluded)."""
+        return time.monotonic() - self._user_input_at
+
     # ------------------------------------------------------------------
     # Thread body
     # ------------------------------------------------------------------

@@ -1,5 +1,7 @@
+import math
 import os
 import random
+import time
 
 from PyQt6.QtCore import QSettings, Qt, QTime, QTimer
 from PyQt6.QtGui import QFont, QKeySequence, QShortcut
@@ -96,6 +98,13 @@ class MainWindow(QMainWindow):
 
         self.on_engine_state(STOPPED)
         self.scheduler.start()   # may start the engine right away
+
+        # Auto-start from a full stop once the user has been idle long enough
+        self._last_activity = time.monotonic()
+        self._last_pos = None
+        self._auto_start_timer = QTimer(self, interval=1000)
+        self._auto_start_timer.timeout.connect(self._poll_auto_start)
+        self._auto_start_timer.start()
 
         # One-second UI tick (runtime counter)
         self.tick_timer = QTimer(self)
@@ -350,6 +359,29 @@ class MainWindow(QMainWindow):
     # ==================================================================
     def is_active(self):
         return self.engine.isRunning()
+
+    def _poll_auto_start(self):
+        now = time.monotonic()
+        if not self.settings["auto_start_idle"] or self.engine.state != STOPPED:
+            self._last_activity = now
+            self._last_pos = None
+            return
+        if self.engine.idle_seconds() < 1:
+            self._last_activity = now
+        try:
+            pos = self.engine._position()
+        except Exception:
+            pos = None
+        if pos is not None:
+            if self._last_pos is None:
+                self._last_pos = pos
+            elif math.hypot(pos[0] - self._last_pos[0], pos[1] - self._last_pos[1]) > 2:
+                self._last_pos = pos
+                self._last_activity = now
+        if now - self._last_activity >= float(self.settings["resume_after"]):
+            self._last_activity = now
+            self.start_activity(source="idle")
+            self.update_status("Auto-started - you have been idle")
 
     def start_activity(self, source="button"):
         if self._quitting:
