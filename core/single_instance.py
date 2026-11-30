@@ -40,9 +40,9 @@ class SingleInstance(QObject):
             return False
         socket.write((command + "\n").encode("utf-8"))
         socket.flush()
-        if not socket.waitForBytesWritten(timeout_ms):
-            socket.disconnectFromServer()
-            return False
+        # Best-effort: on Unix flush writes synchronously and waitForBytesWritten
+        # can report False even though the command was delivered.
+        socket.waitForBytesWritten(timeout_ms)
         # Wait for the acknowledgement so the command is not lost
         socket.waitForReadyRead(timeout_ms)
         socket.disconnectFromServer()
