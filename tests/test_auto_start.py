@@ -81,8 +81,13 @@ def test_disabled_auto_start_never_starts(win):
 
 
 def test_auto_start_respects_schedule_window(win, monkeypatch):
-    win.settings.set("schedule_enabled", True)
+    # Pin the clock outside the default window and patch before enabling:
+    # enabling the schedule starts the engine right away when the real clock
+    # happens to be inside 09:00-17:00 (check_schedule uses its own clock).
+    from datetime import datetime
+    monkeypatch.setattr(win.scheduler, "clock", lambda: datetime(2026, 1, 1, 3, 0))
     monkeypatch.setattr(win.scheduler, "is_inside_window", lambda now=None: False)
+    win.settings.set("schedule_enabled", True)
     win._last_activity = time.monotonic() - 60
     win._poll_auto_start()
     assert win.engine.state == "stopped"
