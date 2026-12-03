@@ -168,7 +168,7 @@ sudo apt-get install python3-tk python3-dev wmctrl
 2. **Start**: press the big Start button, **Ctrl+Alt+S**, or middle-click the tray icon. You get a 3-second countdown to let go of the mouse.
 3. **Hide it**: press **Ctrl+Alt+H**, **Esc**, the *Hide* button, or click the tray icon. WASP keeps running in the tray.
 4. **Reveal it again**: click the tray icon or press **Ctrl+Alt+H** - both toggle the window. Don't like **Esc** hiding it? Untick *Esc hides the window* on the **⚙️ Settings** tab.
-5. **Come back**: just grab the mouse. WASP pauses automatically and resumes once you've been idle for 30 seconds (configurable). With *Auto-start from a full stop* ticked (default), walking away even starts WASP on its own after that same idle wait.
+5. **Come back**: just grab the mouse. WASP pauses automatically and resumes once you've been idle for 10 seconds (configurable). With *Auto-start from a full stop* ticked (default), walking away even starts WASP on its own after that same idle wait.
 6. **Stop**: **Ctrl+Alt+S** again, or **F9** to panic-stop everything.
 7. **Quit**: close the window (X), **Ctrl+Alt+Q**, or *Quit WASP* in the tray menu. Everything stops and the process exits.
 

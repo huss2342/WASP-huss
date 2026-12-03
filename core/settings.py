@@ -46,7 +46,7 @@ DEFAULTS = {
     "schedule_weekdays_only": False,
     # --- Behaviour ------------------------------------------------------
     "on_user_input": "pause",        # "pause" | "stop" | "ignore"
-    "resume_after": 30,              # seconds of inactivity before resuming
+    "resume_after": 10,              # seconds of inactivity before resuming
     "auto_start_idle": True,         # also start from a full stop after that idle wait
     "env_pause": True,               # hold paused while locked / fullscreen app in front
     "start_delay": 3,                # seconds before activity begins
